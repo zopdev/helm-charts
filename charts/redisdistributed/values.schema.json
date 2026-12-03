@@ -10,7 +10,7 @@
     "checkStreams": {
       "category": "runtime",
       "type": "boolean",
-      "description": "Export stream and consumer-group metrics (redis_stream_*) from the redis exporter. Scans DB 15, where the event-bus streams live.",
+      "description": "Export stream and consumer-group metrics (redis_stream_*) from the redis exporter. Scans every DB in checkStreamsDbs.",
       "default": true,
       "mutable": true
     },
