@@ -110,6 +110,8 @@ Security hardening is opt-in. When `securityContext` is not set, the chart prese
 
 When `securityContext` is enabled, the container also gets `allowPrivilegeEscalation: false` and `capabilities.drop: [ALL]` (unless `Containers.privileged` is true).
 
+If the service mounts a PVC, set `fsGroup` (and `runAsUser`) when you enable `securityContext`. Without `securityContext` the chart sets `fsGroup: 1000` and `runAsUser: 1000` for PVC services; with it, those defaults are dropped and the pod runs as the image's user, which may lose write access to existing data.
+
 ### Alerting Configuration
 
 The chart includes built-in infrastructure alerts using Prometheus rules. Alerts use rollout-aware expressions (via `changes()` on `kube_deployment_status_replicas_updated`) to avoid false positives during node upgrades, rolling updates, and scaling events.

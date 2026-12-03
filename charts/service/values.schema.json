@@ -437,6 +437,70 @@
       "description": "Pod affinity / anti-affinity rules, applied verbatim to the pod spec",
       "default": {},
       "mutable": true
+    },
+
+    "Containers": {
+      "category": "advanced",
+      "type": "object",
+      "description": "Main container settings",
+      "properties": {
+        "privileged": {
+          "type": "boolean",
+          "description": "Run the container privileged. With securityContext set, true allows privilege escalation and keeps all capabilities",
+          "default": false,
+          "editDisabled": true
+        }
+      }
+    },
+
+    "securityContext": {
+      "category": "advanced",
+      "type": "object",
+      "description": "Opt-in pod and container security hardening. Setting it also adds allowPrivilegeEscalation: false and drops all capabilities unless Containers.privileged is true. Empty keeps the legacy behaviour",
+      "default": {},
+      "mutable": true,
+      "properties": {
+        "runAsNonRoot": {
+          "type": "boolean",
+          "description": "Refuse to start the pod if the image runs as root (UID 0)",
+          "mutable": true
+        },
+        "runAsUser": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "UID the pod runs as. Unset uses the image's USER",
+          "mutable": true
+        },
+        "runAsGroup": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "GID the pod runs as. Unset uses the image's group",
+          "mutable": true
+        },
+        "fsGroup": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Group that owns mounted volumes",
+          "mutable": true
+        },
+        "fsGroupChangePolicy": {
+          "type": "string",
+          "enum": ["OnRootMismatch", "Always"],
+          "description": "When Kubernetes changes volume ownership to fsGroup. OnRootMismatch skips it when the volume root already matches",
+          "mutable": true
+        },
+        "seccompProfile": {
+          "type": "string",
+          "enum": ["RuntimeDefault", "Unconfined"],
+          "description": "Seccomp profile type for the pod",
+          "mutable": true
+        },
+        "readOnlyRootFilesystem": {
+          "type": "boolean",
+          "description": "Mount the container root filesystem read-only. The app then needs volumes for any path it writes, such as /tmp",
+          "mutable": true
+        }
+      }
     }
   },
   "required": ["name", "image"]
