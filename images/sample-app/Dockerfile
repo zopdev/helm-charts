@@ -6,7 +6,7 @@
 # name on it". The person types a name, the deploy passes it as the NAME
 # environment variable, and this container serves a page that says
 # "Hello, <name>". It is the first thing a new user deploys, so it must be
-# public, small, multi-arch and start in well under a second.
+# public, small and start in well under a second.
 #
 # The page matches the onboarding design's live sample page (the Ship
 # preview: "Hello from ZopDay", a large "Hello, <name>" with the name in the
@@ -24,10 +24,14 @@
 # Version pinning
 # -------------------------------
 # nginx-unprivileged: the official nginx build that runs as a non-root user
-# (uid 101) and listens on 8080. Published for amd64 and arm64. Pinned to
-# the stable branch on a fixed Alpine release so a rebuild is reproducible;
-# bump it here to pick up nginx or Alpine security fixes.
-ARG NGINX_VERSION=1.30.6-alpine3.24
+# (uid 101) and listens on 8080. Pinned to the stable branch on a fixed Alpine
+# release so a rebuild is reproducible; bump it here to pick up nginx or Alpine
+# security fixes. The -slim variant leaves out libraries this page never loads
+# (libxml2, libxslt, curl, expat, brotli), with their CVEs.
+#
+# The image is published for amd64 only: the Image Deployment workflow builds
+# for the runner's architecture.
+ARG NGINX_VERSION=1.30.6-alpine3.24-slim
 
 
 # -------------------------------

@@ -5,8 +5,12 @@ The ZopDay onboarding sample: a one-page "Hello, &lt;name&gt;" site.
 ZopDay's onboarding offers **Deploy a sample — a Hello World page with your
 name on it**. The person types a name, the deploy passes it to this container
 as `NAME`, and the page greets them with it. It is the first thing a new user
-deploys, so the image is public, small, multi-arch (`linux/amd64`,
-`linux/arm64`), non-root, and ready in well under a second.
+deploys, so the image is public, small, non-root, and ready in well under a
+second.
+
+> **amd64 only.** The `Image Deployment` workflow builds for the runner's
+> architecture only, so the published image has no `linux/arm64` entry. The
+> Dockerfile itself builds for both (see Build Image) if you need arm64.
 
 The page follows the onboarding design's live sample page: a small
 "Hello from ZopDay" line, a large "Hello, &lt;name&gt;" with the name in the
@@ -18,9 +22,9 @@ dark by default and light when the visitor's OS is in light mode.
 
 ## Components & Versions
 
-| Component                    | Version            | Description                                         |
-|------------------------------|--------------------|-----------------------------------------------------|
-| nginxinc/nginx-unprivileged  | 1.30.6-alpine3.24  | Static server, runs as uid 101, listens on 8080     |
+| Component                    | Version                | Description                                     |
+|------------------------------|------------------------|-------------------------------------------------|
+| nginxinc/nginx-unprivileged  | 1.30.6-alpine3.24-slim | Static server, runs as uid 101, listens on 8080 |
 
 Bump `NGINX_VERSION` in the Dockerfile to pick up nginx or Alpine security
 fixes.
@@ -46,8 +50,14 @@ it from the environment, collapses whitespace and control characters, cuts it
 to 40 characters on UTF-8 boundaries, replaces `& < > " ' { }` with HTML
 entities, and splices it into the template with plain-text `index()`/`substr()`.
 The page is written to a temporary file and moved into place, and the image
-already contains a pre-rendered "Hello, world" page, so a failed render still
-serves a page.
+already contains a pre-rendered "Hello, world" page: if the page can't be
+written at start (for example under `readOnlyRootFilesystem: true`), the
+script logs one line and that page is served, instead of the container
+exiting.
+
+To keep the personalised page under a read-only root filesystem, mount a
+writable `emptyDir` at `/usr/share/nginx/html` (and one at `/tmp`, which
+nginx uses).
 
 The server sends a strict `Content-Security-Policy` (inline styles only, no
 scripts) and `Cache-Control: no-cache`, so a redeploy with a new name shows
@@ -57,7 +67,7 @@ up at once.
 
 ## Prerequisites
 
-- Docker 20.10+ (Buildx for the multi-arch build)
+- Docker 20.10+ (Buildx only for a local multi-arch build)
 
 ---
 
@@ -69,7 +79,7 @@ From the repository root:
 docker build -f images/sample-app/Dockerfile -t sample-app:latest images/
 ```
 
-Multi-arch, as CI builds it:
+Multi-arch, locally (CI publishes amd64 only):
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
@@ -141,5 +151,5 @@ images/sample-app/
 - Greets the deployer by name from one environment variable
 - Safe by construction: escaped, length-capped, no `eval`, strict CSP
 - Non-root, port 8080, `/healthz` for probes
-- Multi-arch (`linux/amd64`, `linux/arm64`), pinned base image
+- Pinned `-slim` base image; published for `linux/amd64`
 - Self-contained page with dark and light themes, responsive down to phone width
