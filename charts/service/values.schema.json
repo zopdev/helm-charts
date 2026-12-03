@@ -448,7 +448,7 @@
           "type": "boolean",
           "description": "Run the container privileged. With securityContext set, true allows privilege escalation and keeps all capabilities",
           "default": false,
-          "mutable": true
+          "editDisabled": true
         }
       }
     },
@@ -456,30 +456,30 @@
     "securityContext": {
       "category": "advanced",
       "type": "object",
-      "description": "Opt-in pod and container security hardening. Setting it also adds allowPrivilegeEscalation: false and drops all capabilities unless Containers.privileged is true. Unset keeps the legacy behaviour",
+      "description": "Opt-in pod and container security hardening. Setting it also adds allowPrivilegeEscalation: false and drops all capabilities unless Containers.privileged is true. Empty keeps the legacy behaviour",
+      "default": {},
       "mutable": true,
       "properties": {
         "runAsNonRoot": {
           "type": "boolean",
           "description": "Refuse to start the pod if the image runs as root (UID 0)",
-          "default": false,
           "mutable": true
         },
         "runAsUser": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "description": "UID the pod runs as. Unset uses the image's USER",
           "mutable": true
         },
         "runAsGroup": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "description": "GID the pod runs as. Unset uses the image's group",
           "mutable": true
         },
         "fsGroup": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "description": "Group that owns mounted volumes",
           "mutable": true
         },

@@ -12,6 +12,7 @@ extraAnnotations:
 Containers:
   privileged: false
 
+securityContext: {}                             # Empty = legacy behaviour; set keys below to enable hardening
 # securityContext:                              # Opt-in: uncomment to enable pod and container security hardening
 #   runAsNonRoot: true                           # Enforce non-root execution
 #   runAsUser: 1000                              # UID for the pod
