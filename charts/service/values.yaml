@@ -175,18 +175,6 @@ alerts:
       serviceCpuUtilizationTimeWindow: "5m"             # Time window for service cpu utilization
       healthCheckFailureThreshold: 50                   # Alert if  application health-check failures goes beyond 50 in a 5-minute window.
       healthCheckFailureTimeWindow: "5m"                # Time window  ,default "5m"
-    app:
-      httpErrorRatioThreshold: 5                        # Warn if 5xx responses exceed this percent of total requests; set -1 to disable
-      httpErrorRatioCriticalThreshold: 20               # Alert critical if 5xx responses exceed this percent of total requests; set -1 to disable
-      httpErrorRatioTimeWindow: "5m"                    # Time window for the HTTP error-ratio alerts
-      httpLatencyP99Threshold: 1                        # Warn if p99 HTTP response latency (seconds) exceeds this; set -1 to disable
-      httpLatencyTimeWindow: "5m"                        # Time window for the HTTP latency alert
-      downstreamErrorRatioThreshold: 20                 # Warn if failed inter-service calls (5xx; 503 includes unreachable) exceed this percent; set -1 to disable
-      downstreamLatencyP99Threshold: 1                  # Warn if p99 inter-service call latency (seconds) exceeds this; set -1 to disable
-      downstreamTimeWindow: "5m"                        # Time window for the inter-service call alerts
-      dbQueryP99Threshold: 0.5                          # Warn if p99 SQL query duration (seconds) exceeds this; set -1 to disable. GoFr emits app_sql_stats in ms; the rule divides by 1000.
-      redisCommandP99Threshold: 0.1                     # Warn if p99 Redis command duration (seconds) exceeds this; set -1 to disable. GoFr emits app_redis_stats in µs; the rule divides by 1e6.
-      dependencyTimeWindow: "5m"                        # Time window for the DB and Redis dependency alerts
   custom:
   # - name: "Custom alert if user_created events goes below threshold for 5 min"
   #   description: "Custom alert if user_created events goes below threshold for 5 min"

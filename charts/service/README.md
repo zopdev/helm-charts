@@ -125,20 +125,6 @@ The chart includes built-in infrastructure alerts using Prometheus rules. Alerts
 | `alerts.standard.infra.serviceMemoryUtilizationThreshold` | integer | Alert if memory utilization exceeds threshold | `90` |
 | `alerts.standard.infra.serviceCpuUtilizationThreshold` | integer | Alert if CPU utilization exceeds threshold | `90` |
 
-#### Application (RED / SLO) alerts
-
-These use the request, inter-service, SQL and Redis metrics GoFr already exports (`app_http_response*`, `app_http_service_response*`, `app_sql_stats*`, `app_redis_stats*`). Set any threshold to `-1` to disable it.
-
-| Parameter | Type | Description | Default |
-|-----------|------|-------------|---------|
-| `alerts.standard.app.httpErrorRatioThreshold` | number | Warn if 5xx responses exceed this percent of total requests | `5` |
-| `alerts.standard.app.httpErrorRatioCriticalThreshold` | number | Critical if 5xx responses exceed this percent of total requests | `20` |
-| `alerts.standard.app.httpLatencyP99Threshold` | number | Warn if p99 HTTP response latency (seconds) exceeds this | `1` |
-| `alerts.standard.app.downstreamErrorRatioThreshold` | number | Warn if failed inter-service calls (5xx; GoFr records an unreachable downstream as 503) exceed this percent | `20` |
-| `alerts.standard.app.downstreamLatencyP99Threshold` | number | Warn if p99 inter-service call latency (seconds) exceeds this | `1` |
-| `alerts.standard.app.dbQueryP99Threshold` | number | Warn if p99 SQL query duration (seconds) exceeds this. GoFr emits `app_sql_stats` in **milliseconds**; the rule divides by 1000 so this value stays in seconds | `0.5` |
-| `alerts.standard.app.redisCommandP99Threshold` | number | Warn if p99 Redis command duration (seconds) exceeds this. GoFr emits `app_redis_stats` in **microseconds**; the rule divides by 1e6 so this value stays in seconds | `0.1` |
-
 #### Alert Severity and Behavior
 
 | Alert | Severity | `for` Duration | Behavior |
@@ -148,12 +134,6 @@ These use the request, inter-service, SQL and Redis metrics GoFr already exports
 | `_deployment_has_zero_replicas` | critical | 5m | Fires on complete outage (zero replicas) |
 | `_pod_restarts` | critical | instant | Fires when pod restarts exceed threshold in the configured time window |
 | `_hpa_nearing_max_pod_count` | warning | instant | Fires when replica count nears HPA max |
-| `_http_5xx_ratio_high` / `_critical` | warning / critical | 5m | Fires when the 5xx response ratio exceeds the threshold |
-| `_http_latency_p99_high` | warning | 5m | Fires when p99 HTTP latency exceeds the threshold |
-| `_downstream_error_ratio_high` | warning | 5m | Fires when failed inter-service calls exceed the threshold |
-| `_downstream_latency_p99_high` | warning | 5m | Fires when p99 inter-service call latency exceeds the threshold |
-| `_db_query_p99_high` | warning | 5m | Fires when p99 SQL query duration exceeds the threshold |
-| `_redis_command_p99_high` | warning | 5m | Fires when p99 Redis command duration exceeds the threshold |
 
 Set any threshold to `-1` to disable the corresponding alert.
 
