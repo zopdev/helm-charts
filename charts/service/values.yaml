@@ -181,11 +181,11 @@ alerts:
       httpErrorRatioTimeWindow: "5m"                    # Time window for the HTTP error-ratio alerts
       httpLatencyP99Threshold: 1                        # Warn if p99 HTTP response latency (seconds) exceeds this; set -1 to disable
       httpLatencyTimeWindow: "5m"                        # Time window for the HTTP latency alert
-      downstreamErrorRatioThreshold: 20                 # Warn if failed inter-service calls exceed this percent (status 5xx or 0); set -1 to disable
+      downstreamErrorRatioThreshold: 20                 # Warn if failed inter-service calls (5xx; 503 includes unreachable) exceed this percent; set -1 to disable
       downstreamLatencyP99Threshold: 1                  # Warn if p99 inter-service call latency (seconds) exceeds this; set -1 to disable
       downstreamTimeWindow: "5m"                        # Time window for the inter-service call alerts
-      dbQueryP99Threshold: 0.5                          # Warn if p99 SQL query duration (seconds) exceeds this; set -1 to disable
-      redisCommandP99Threshold: 0.1                     # Warn if p99 Redis command duration (seconds) exceeds this; set -1 to disable
+      dbQueryP99Threshold: 0.5                          # Warn if p99 SQL query duration (seconds) exceeds this; set -1 to disable. GoFr emits app_sql_stats in ms; the rule divides by 1000.
+      redisCommandP99Threshold: 0.1                     # Warn if p99 Redis command duration (seconds) exceeds this; set -1 to disable. GoFr emits app_redis_stats in µs; the rule divides by 1e6.
       dependencyTimeWindow: "5m"                        # Time window for the DB and Redis dependency alerts
   custom:
   # - name: "Custom alert if user_created events goes below threshold for 5 min"

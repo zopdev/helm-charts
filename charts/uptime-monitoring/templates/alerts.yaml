@@ -47,7 +47,7 @@ spec:
             description: 'The TLS certificate for {{ `{{ $labels.instance }}` }} expires in less than 3 days'
 
         - alert: ProbeHighLatency
-          expr: probe_duration_seconds{probe_group="{{ .Release.Name }}-uptime"} > 5
+          expr: probe_duration_seconds{probe_group="{{ .Release.Name }}-uptime"} > 2
           for: 5m
           labels:
             severity: warning
@@ -55,5 +55,5 @@ spec:
             namespace: {{ .Release.Namespace }}
           annotations:
             summary: 'Endpoint {{ `{{ $labels.instance }}` }} is slow'
-            description: 'The HTTPS probe to {{ `{{ $labels.instance }}` }} is taking more than 5 seconds'
+            description: 'The HTTPS probe to {{ `{{ $labels.instance }}` }} is taking more than 2 seconds (the https_2xx module times out at 5s, so a slower endpoint surfaces as EndpointDown)'
 {{- end }}

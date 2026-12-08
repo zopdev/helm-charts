@@ -137,8 +137,8 @@ spec:
         {{- if ne (toString .Values.alerts.standard.app.downstreamErrorRatioThreshold) "-1" }}
         - alert: {{ snakecase .Values.name }}_downstream_error_ratio_high
           annotations:
-            description: "{{ .Values.name }} is seeing more than {{ .Values.alerts.standard.app.downstreamErrorRatioThreshold }} percent failed inter-service calls in {{ .Release.Namespace }} namespace (status 0 means a downstream is unreachable)."
-          expr: (sum(rate(app_http_service_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}", status=~"5..|0"}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}])) / sum(rate(app_http_service_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}]))) * 100 > {{ .Values.alerts.standard.app.downstreamErrorRatioThreshold }}
+            description: "{{ .Values.name }} is seeing more than {{ .Values.alerts.standard.app.downstreamErrorRatioThreshold }} percent failed inter-service calls in {{ .Release.Namespace }} namespace (503 includes unreachable downstreams)."
+          expr: (sum(rate(app_http_service_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}", status=~"5.."}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}])) / sum(rate(app_http_service_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}]))) * 100 > {{ .Values.alerts.standard.app.downstreamErrorRatioThreshold }}
           for: 5m
           labels:
             severity: warning
@@ -164,7 +164,7 @@ spec:
         - alert: {{ snakecase .Values.name }}_db_query_p99_high
           annotations:
             description: "p99 SQL query duration of {{ .Values.name }} exceeded {{ .Values.alerts.standard.app.dbQueryP99Threshold }} seconds in {{ .Release.Namespace }} namespace."
-          expr: histogram_quantile(0.99, sum(rate(app_sql_stats_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.dependencyTimeWindow }}])) by (le)) > {{ .Values.alerts.standard.app.dbQueryP99Threshold }}
+          expr: histogram_quantile(0.99, sum(rate(app_sql_stats_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.dependencyTimeWindow }}])) by (le)) / 1000 > {{ .Values.alerts.standard.app.dbQueryP99Threshold }}
           for: 5m
           labels:
             severity: warning
@@ -177,7 +177,7 @@ spec:
         - alert: {{ snakecase .Values.name }}_redis_command_p99_high
           annotations:
             description: "p99 Redis command duration of {{ .Values.name }} exceeded {{ .Values.alerts.standard.app.redisCommandP99Threshold }} seconds in {{ .Release.Namespace }} namespace."
-          expr: histogram_quantile(0.99, sum(rate(app_redis_stats_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.dependencyTimeWindow }}])) by (le)) > {{ .Values.alerts.standard.app.redisCommandP99Threshold }}
+          expr: histogram_quantile(0.99, sum(rate(app_redis_stats_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.dependencyTimeWindow }}])) by (le)) / 1e6 > {{ .Values.alerts.standard.app.redisCommandP99Threshold }}
           for: 5m
           labels:
             severity: warning

@@ -13,7 +13,7 @@ spec:
   interval: {{ .Values.prometheus.scrapeInterval }}
   module: https_2xx
   prober:
-    url: blackbox-exporter:{{ .Values.blackbox.servicePort }}
+    url: blackbox-exporter.{{ .Release.Namespace }}.svc:{{ .Values.blackbox.servicePort }}
   targets:
     staticConfig:
       static:

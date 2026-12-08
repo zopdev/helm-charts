@@ -49,7 +49,7 @@ spec:
             description: 'PostgreSQL instance {{ .Release.Name }} has dead-locks'
 
         - alert: PostgresqlDown
-          expr: pg_up{namespace="{{ .Release.Namespace }}"} == 0
+          expr: pg_up{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-postgres-.*"} == 0
           for: 2m
           labels:
             severity: critical
@@ -61,7 +61,7 @@ spec:
             description: 'PostgreSQL instance {{ .Release.Name }} is not responding to the exporter (pg_up == 0)'
 
         - alert: PostgresqlReplicationLag
-          expr: pg_replication_lag{namespace="{{ .Release.Namespace }}"} > 30
+          expr: pg_replication_lag_seconds{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-postgres-.*"} > 30
           for: 5m
           labels:
             severity: warning
@@ -73,7 +73,7 @@ spec:
             description: 'PostgreSQL instance {{ .Release.Name }} has streaming replication lag above 30 seconds'
 
         - alert: PostgresqlDeadTuplesHigh
-          expr: pg_stat_user_tables_n_dead_tup{namespace="{{ .Release.Namespace }}"} > 100000
+          expr: pg_stat_user_tables_n_dead_tup{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-postgres-.*"} > 100000
           for: 30m
           labels:
             severity: warning
