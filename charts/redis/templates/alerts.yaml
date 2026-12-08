@@ -13,7 +13,7 @@ spec:
     - name: {{ .Release.Namespace }}.{{ .Release.Name }}-redis.rules
       rules:
         - alert: RedisDown
-          expr: redis_up{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"} == 0
+          expr: redis_up{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"} == 0
           for: 0m
           labels:
             severity: critical
@@ -25,7 +25,7 @@ spec:
             description: 'Redis instance of {{ .Release.Name }} are down'
 
         - alert: RedisTooManyConnections
-          expr: redis_connected_clients{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"} / redis_config_maxclients{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"} * 100 > 90
+          expr: redis_connected_clients{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"} / redis_config_maxclients{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"} * 100 > 90
           for: 2m
           labels:
             severity: warning
@@ -37,7 +37,7 @@ spec:
             description: 'More than 90% of Redis connections are in use for {{ .Release.Name }}'
 
         - alert: RedisRejectedConnections
-          expr: increase(redis_rejected_connections_total{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"}[1m]) > 0
+          expr: increase(redis_rejected_connections_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"}[1m]) > 0
           for: 0m
           labels:
             severity: critical
@@ -64,7 +64,7 @@ spec:
             description: 'Redis instance {{ .Release.Name }} is using more than 90% of its container memory limit and is approaching an OOM kill'
 
         - alert: RedisEvictedKeys
-          expr: increase(redis_evicted_keys_total{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"}[5m]) > 0
+          expr: increase(redis_evicted_keys_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"}[5m]) > 0
           for: 5m
           labels:
             severity: warning
@@ -76,7 +76,7 @@ spec:
             description: 'Redis instance {{ .Release.Name }} is evicting keys under memory pressure — cache entries and, if misconfigured, queue/stream data can be lost'
 
         - alert: RedisMemoryFragmentationHigh
-          expr: redis_mem_fragmentation_ratio{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"} > 1.5
+          expr: redis_mem_fragmentation_ratio{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"} > 1.5
           for: 10m
           labels:
             severity: warning
@@ -88,7 +88,7 @@ spec:
             description: 'Redis instance {{ .Release.Name }} has a memory fragmentation ratio above 1.5'
 
         - alert: RedisLastBgsaveFailed
-          expr: redis_rdb_last_bgsave_status{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"} == 0
+          expr: redis_rdb_last_bgsave_status{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redis-.*"} == 0
           for: 0m
           labels:
             severity: critical
