@@ -94,6 +94,97 @@ spec:
             service: {{ .Values.name }}
             namespace: {{ .Release.Namespace }}
         {{- end}}
+        # Alert if the 5xx HTTP response ratio is above the warning threshold.
+        {{- if ne (toString .Values.alerts.standard.app.httpErrorRatioThreshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_http_5xx_ratio_high
+          annotations:
+            description: "{{ .Values.name }} is returning more than {{ .Values.alerts.standard.app.httpErrorRatioThreshold }} percent 5xx responses in {{ .Release.Namespace }} namespace."
+          expr: (sum(rate(app_http_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}", status=~"5.."}[{{ .Values.alerts.standard.app.httpErrorRatioTimeWindow }}])) / sum(rate(app_http_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.httpErrorRatioTimeWindow }}]))) * 100 > {{ .Values.alerts.standard.app.httpErrorRatioThreshold }}
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
+        # Alert critical if the 5xx HTTP response ratio is above the critical threshold.
+        {{- if ne (toString .Values.alerts.standard.app.httpErrorRatioCriticalThreshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_http_5xx_ratio_critical
+          annotations:
+            description: "{{ .Values.name }} is returning more than {{ .Values.alerts.standard.app.httpErrorRatioCriticalThreshold }} percent 5xx responses in {{ .Release.Namespace }} namespace."
+          expr: (sum(rate(app_http_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}", status=~"5.."}[{{ .Values.alerts.standard.app.httpErrorRatioTimeWindow }}])) / sum(rate(app_http_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.httpErrorRatioTimeWindow }}]))) * 100 > {{ .Values.alerts.standard.app.httpErrorRatioCriticalThreshold }}
+          for: 5m
+          labels:
+            severity: critical
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
+        # Alert if p99 HTTP response latency is above threshold.
+        {{- if ne (toString .Values.alerts.standard.app.httpLatencyP99Threshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_http_latency_p99_high
+          annotations:
+            description: "p99 HTTP response latency of {{ .Values.name }} exceeded {{ .Values.alerts.standard.app.httpLatencyP99Threshold }} seconds in {{ .Release.Namespace }} namespace."
+          expr: histogram_quantile(0.99, sum(rate(app_http_response_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.httpLatencyTimeWindow }}])) by (le)) > {{ .Values.alerts.standard.app.httpLatencyP99Threshold }}
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
+        # Alert if failed inter-service (downstream) call ratio is above threshold.
+        {{- if ne (toString .Values.alerts.standard.app.downstreamErrorRatioThreshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_downstream_error_ratio_high
+          annotations:
+            description: "{{ .Values.name }} is seeing more than {{ .Values.alerts.standard.app.downstreamErrorRatioThreshold }} percent failed inter-service calls in {{ .Release.Namespace }} namespace (status 0 means a downstream is unreachable)."
+          expr: (sum(rate(app_http_service_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}", status=~"5..|0"}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}])) / sum(rate(app_http_service_response_count{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}]))) * 100 > {{ .Values.alerts.standard.app.downstreamErrorRatioThreshold }}
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
+        # Alert if p99 inter-service (downstream) call latency is above threshold.
+        {{- if ne (toString .Values.alerts.standard.app.downstreamLatencyP99Threshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_downstream_latency_p99_high
+          annotations:
+            description: "p99 inter-service call latency of {{ .Values.name }} exceeded {{ .Values.alerts.standard.app.downstreamLatencyP99Threshold }} seconds in {{ .Release.Namespace }} namespace."
+          expr: histogram_quantile(0.99, sum(rate(app_http_service_response_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.downstreamTimeWindow }}])) by (le)) > {{ .Values.alerts.standard.app.downstreamLatencyP99Threshold }}
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
+        # Alert if p99 SQL query duration is above threshold.
+        {{- if ne (toString .Values.alerts.standard.app.dbQueryP99Threshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_db_query_p99_high
+          annotations:
+            description: "p99 SQL query duration of {{ .Values.name }} exceeded {{ .Values.alerts.standard.app.dbQueryP99Threshold }} seconds in {{ .Release.Namespace }} namespace."
+          expr: histogram_quantile(0.99, sum(rate(app_sql_stats_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.dependencyTimeWindow }}])) by (le)) > {{ .Values.alerts.standard.app.dbQueryP99Threshold }}
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
+        # Alert if p99 Redis command duration is above threshold.
+        {{- if ne (toString .Values.alerts.standard.app.redisCommandP99Threshold) "-1" }}
+        - alert: {{ snakecase .Values.name }}_redis_command_p99_high
+          annotations:
+            description: "p99 Redis command duration of {{ .Values.name }} exceeded {{ .Values.alerts.standard.app.redisCommandP99Threshold }} seconds in {{ .Release.Namespace }} namespace."
+          expr: histogram_quantile(0.99, sum(rate(app_redis_stats_bucket{namespace="{{ .Release.Namespace }}", service="{{ .Values.name }}"}[{{ .Values.alerts.standard.app.dependencyTimeWindow }}])) by (le)) > {{ .Values.alerts.standard.app.redisCommandP99Threshold }}
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            service: {{ .Values.name }}
+            namespace: {{ .Release.Namespace }}
+        {{- end}}
 
         # Custom Alerts dependent on services
         {{- range $v := .Values.alerts.custom }}

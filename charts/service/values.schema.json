@@ -365,6 +365,24 @@
                   "mutable": true
                 }
               }
+            },
+            "app": {
+              "type": "object",
+              "category": "advanced",
+              "description": "Application level (RED/SLO) alert thresholds",
+              "properties": {
+                "httpErrorRatioThreshold": { "type": "number", "description": "Warn if 5xx responses exceed this percent of total requests; set -1 to disable", "default": 5, "mutable": true },
+                "httpErrorRatioCriticalThreshold": { "type": "number", "description": "Alert critical if 5xx responses exceed this percent of total requests; set -1 to disable", "default": 20, "mutable": true },
+                "httpErrorRatioTimeWindow": { "type": "string", "description": "Time window for the HTTP error-ratio alerts", "default": "5m", "mutable": true },
+                "httpLatencyP99Threshold": { "type": "number", "description": "Warn if p99 HTTP response latency (seconds) exceeds this; set -1 to disable", "default": 1, "mutable": true },
+                "httpLatencyTimeWindow": { "type": "string", "description": "Time window for the HTTP latency alert", "default": "5m", "mutable": true },
+                "downstreamErrorRatioThreshold": { "type": "number", "description": "Warn if failed inter-service calls exceed this percent; set -1 to disable", "default": 20, "mutable": true },
+                "downstreamLatencyP99Threshold": { "type": "number", "description": "Warn if p99 inter-service call latency (seconds) exceeds this; set -1 to disable", "default": 1, "mutable": true },
+                "downstreamTimeWindow": { "type": "string", "description": "Time window for the inter-service call alerts", "default": "5m", "mutable": true },
+                "dbQueryP99Threshold": { "type": "number", "description": "Warn if p99 SQL query duration (seconds) exceeds this; set -1 to disable", "default": 0.5, "mutable": true },
+                "redisCommandP99Threshold": { "type": "number", "description": "Warn if p99 Redis command duration (seconds) exceeds this; set -1 to disable", "default": 0.1, "mutable": true },
+                "dependencyTimeWindow": { "type": "string", "description": "Time window for the DB and Redis dependency alerts", "default": "5m", "mutable": true }
+              }
             }
           }
         },

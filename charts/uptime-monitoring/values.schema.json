@@ -64,6 +64,21 @@
       }
     },
 
+    "operatorProbe": {
+      "category": "advanced",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Operator-native probing and alerting (Probe CRD + PrometheusRule)",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Create a Probe CRD and PrometheusRule for Operator-based uptime and TLS-expiry alerting",
+          "default": false,
+          "mutable": true
+        }
+      }
+    },
+
     "nodeSelector": {
       "category": "advanced",
       "type": "object",
