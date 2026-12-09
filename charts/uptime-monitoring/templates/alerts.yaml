@@ -1,0 +1,59 @@
+{{- if .Values.operatorProbe.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-uptime
+  namespace: {{ .Release.Namespace }}
+  generation: 1
+  labels:
+    app: kube-prometheus-stack
+    heritage: Helm
+    release: prometheus
+spec:
+  groups:
+    - name: {{ .Release.Namespace }}.{{ .Release.Name }}-uptime.rules
+      rules:
+        - alert: EndpointDown
+          expr: probe_success{probe_group="{{ .Release.Name }}-uptime"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+          annotations:
+            summary: 'Endpoint {{ `{{ $labels.instance }}` }} is down'
+            description: 'The HTTPS probe to {{ `{{ $labels.instance }}` }} has been failing for 2 minutes'
+
+        - alert: TLSCertExpiringSoon
+          expr: (probe_ssl_earliest_cert_expiry{probe_group="{{ .Release.Name }}-uptime"} - time()) / 86400 < 14
+          for: 1h
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+          annotations:
+            summary: 'TLS certificate for {{ `{{ $labels.instance }}` }} expires soon'
+            description: 'The TLS certificate for {{ `{{ $labels.instance }}` }} expires in less than 14 days'
+
+        - alert: TLSCertExpiringCritical
+          expr: (probe_ssl_earliest_cert_expiry{probe_group="{{ .Release.Name }}-uptime"} - time()) / 86400 < 3
+          for: 1h
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+          annotations:
+            summary: 'TLS certificate for {{ `{{ $labels.instance }}` }} expires imminently'
+            description: 'The TLS certificate for {{ `{{ $labels.instance }}` }} expires in less than 3 days'
+
+        - alert: ProbeHighLatency
+          expr: probe_duration_seconds{probe_group="{{ .Release.Name }}-uptime"} > 2
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+          annotations:
+            summary: 'Endpoint {{ `{{ $labels.instance }}` }} is slow'
+            description: 'The HTTPS probe to {{ `{{ $labels.instance }}` }} is taking more than 2 seconds (the https_2xx module times out at 5s, so a slower endpoint surfaces as EndpointDown)'
+{{- end }}

@@ -12,6 +12,14 @@ prometheus:
 
 targets: []
 
+# Operator-native probing and alerting. When enabled, the chart also creates a
+# Probe CRD and a PrometheusRule so the kube-prometheus Operator scrapes the
+# targets through this chart's blackbox-exporter and alerts on uptime and TLS
+# certificate expiry via the cluster Alertmanager. Requires the Prometheus
+# Operator CRDs; left disabled so clusters without it are unaffected.
+operatorProbe:
+  enabled: false
+
 # Pod scheduling. All three are optional and render nothing when left empty,
 # so existing releases are unaffected. Use them to pin the workload to a
 # dedicated (optionally tainted) node pool.

@@ -1,0 +1,25 @@
+{{- if .Values.operatorProbe.enabled }}
+# Operator-native probing: the kube-prometheus Operator scrapes these targets
+# through the blackbox-exporter this chart deploys, so probe_* metrics land in
+# the main Prometheus and alerts (alerts.yaml) deliver through its Alertmanager.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ .Release.Name }}-uptime
+  namespace: {{ .Release.Namespace }}
+  labels:
+    release: prometheus
+spec:
+  interval: {{ .Values.prometheus.scrapeInterval }}
+  module: https_2xx
+  prober:
+    url: blackbox-exporter.{{ .Release.Namespace }}.svc:{{ .Values.blackbox.servicePort }}
+  targets:
+    staticConfig:
+      static:
+{{- range .Values.targets }}
+        - {{ . }}
+{{- end }}
+      labels:
+        probe_group: {{ .Release.Name }}-uptime
+{{- end }}

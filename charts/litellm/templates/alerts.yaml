@@ -1,0 +1,78 @@
+{{- if .Values.metrics.enabled }}
+# Metric names follow LiteLLM's Prometheus output. Counter series carry the
+# "_total" suffix added by the Prometheus client. Verify against your LiteLLM
+# version (metrics must be enabled and scraped for these to have data).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "litellm.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  generation: 1
+  labels:
+    app: kube-prometheus-stack
+    heritage: Helm
+    release: prometheus
+spec:
+  groups:
+    - name: {{ .Release.Namespace }}.{{ include "litellm.fullname" . }}.rules
+      rules:
+        - alert: LiteLLMDown
+          expr: up{namespace="{{ .Release.Namespace }}", service="{{ include "litellm.fullname" . }}"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ include "litellm.fullname" . }}
+          annotations:
+            summary: 'LiteLLM {{ include "litellm.fullname" . }} is down'
+            description: 'The LiteLLM proxy {{ include "litellm.fullname" . }} is not reachable; every AI feature routed through it will fail'
+
+        - alert: LiteLLMHighFailedRequestRate
+          expr: (sum(rate(litellm_proxy_failed_requests_metric_total{namespace="{{ .Release.Namespace }}"}[5m])) / sum(rate(litellm_proxy_total_requests_metric_total{namespace="{{ .Release.Namespace }}"}[5m]))) * 100 > 5
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ include "litellm.fullname" . }}
+          annotations:
+            summary: 'LiteLLM {{ include "litellm.fullname" . }} failed-request rate is high'
+            description: 'More than 5% of LiteLLM requests are failing in {{ .Release.Namespace }} namespace'
+
+        - alert: LiteLLMHighFailedRequestRateCritical
+          expr: (sum(rate(litellm_proxy_failed_requests_metric_total{namespace="{{ .Release.Namespace }}"}[5m])) / sum(rate(litellm_proxy_total_requests_metric_total{namespace="{{ .Release.Namespace }}"}[5m]))) * 100 > 15
+          for: 5m
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ include "litellm.fullname" . }}
+          annotations:
+            summary: 'LiteLLM {{ include "litellm.fullname" . }} failed-request rate is critical'
+            description: 'More than 15% of LiteLLM requests are failing in {{ .Release.Namespace }} namespace'
+
+        - alert: LiteLLMHighLatency
+          expr: histogram_quantile(0.99, sum(rate(litellm_request_total_latency_metric_bucket{namespace="{{ .Release.Namespace }}"}[5m])) by (le)) > 10
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ include "litellm.fullname" . }}
+          annotations:
+            summary: 'LiteLLM {{ include "litellm.fullname" . }} p99 latency is high'
+            description: 'p99 LiteLLM request latency exceeded 10 seconds in {{ .Release.Namespace }} namespace'
+
+        - alert: LiteLLMUpstreamProviderErrors
+          expr: sum by (litellm_model_name) (increase(litellm_deployment_failure_responses_total{namespace="{{ .Release.Namespace }}"}[5m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ include "litellm.fullname" . }}
+          annotations:
+            summary: 'LiteLLM {{ include "litellm.fullname" . }} upstream provider errors'
+            description: 'A LiteLLM upstream model/deployment is returning failures in {{ .Release.Namespace }} namespace — an upstream LLM provider may be degraded'
+{{- end }}

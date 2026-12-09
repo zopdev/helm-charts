@@ -32,7 +32,9 @@ masterkey:
   secretKey: PROXY_MASTER_KEY
 
 metrics:
-  # Renders a ServiceMonitor scraping LiteLLM's own /metrics on the proxy port.
+  # Renders a ServiceMonitor and PrometheusRule, and injects the "prometheus"
+  # callback into proxy_config so LiteLLM actually serves /metrics. Turn all
+  # three off together by setting this to false.
   enabled: true
   scrapeInterval: 30s
 

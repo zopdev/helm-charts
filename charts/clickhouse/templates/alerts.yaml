@@ -40,7 +40,7 @@ spec:
           expr: increase(ClickHouseProfileEvents_RejectedInserts{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"}[1m]) > 0
           for: 2m
           labels:
-            severity: warning
+            severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
             service: {{ .Release.Name }}-clickhouse
@@ -59,3 +59,51 @@ spec:
           annotations:
             summary: 'ClickHouse instance {{ .Release.Name }} has too many connections'
             description: 'ClickHouse instance {{ .Release.Name }} has more than 500 active native connections'
+
+        - alert: ClickHouseDiskUsageHigh
+          expr: (1 - (ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"})) * 100 > 85
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Release.Name }}-clickhouse
+          annotations:
+            summary: 'ClickHouse instance {{ .Release.Name }} disk usage is high'
+            description: 'ClickHouse instance {{ .Release.Name }} is using more than 85% of its main-path disk'
+
+        - alert: ClickHouseDiskUsageCritical
+          expr: (1 - (ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"})) * 100 > 92
+          for: 5m
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Release.Name }}-clickhouse
+          annotations:
+            summary: 'ClickHouse instance {{ .Release.Name }} disk usage is critical'
+            description: 'ClickHouse instance {{ .Release.Name }} is using more than 92% of its main-path disk'
+
+        - alert: ClickHouseTooManyParts
+          expr: ClickHouseAsyncMetrics_MaxPartCountForPartition{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"} > 300
+          for: 10m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Release.Name }}-clickhouse
+          annotations:
+            summary: 'ClickHouse instance {{ .Release.Name }} has too many parts'
+            description: 'A partition on ClickHouse instance {{ .Release.Name }} has more than 300 active parts; merges may be falling behind (inserts are rejected near parts_to_throw_insert, default 3000)'
+
+        - alert: ClickHouseDelayedInserts
+          expr: increase(ClickHouseProfileEvents_DelayedInserts{namespace="{{ .Release.Namespace }}", service="{{ .Release.Name }}-clickhouse"}[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Release.Name }}-clickhouse
+          annotations:
+            summary: 'ClickHouse instance {{ .Release.Name }} is delaying inserts'
+            description: 'ClickHouse instance {{ .Release.Name }} is throttling inserts (too many parts) — an early warning before inserts get rejected'

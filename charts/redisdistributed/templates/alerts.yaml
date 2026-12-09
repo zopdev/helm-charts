@@ -18,7 +18,7 @@ spec:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} missing master'
             description: 'Redis instance {{ .Release.Name }} has no node marked as master'
@@ -30,7 +30,7 @@ spec:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} has too many masters'
             description: 'Redis instance {{ .Release.Name }} has more than one master node'
@@ -42,7 +42,7 @@ spec:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} has disconnected slaves'
             description: 'Redis instance {{ .Release.Name }} is not replicating to all slaves'
@@ -54,7 +54,7 @@ spec:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} replication broken'
             description: 'Redis instance {{ .Release.Name }} lost a slave'
@@ -66,7 +66,7 @@ spec:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} cluster flapping'
             description: 'Redis instance {{ .Release.Name }} is experiencing frequent replica connection changes'
@@ -78,19 +78,70 @@ spec:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} rejected connections'
             description: 'Redis instance {{ .Release.Name }} has rejected one or more connections'
 
         - alert: RedisDown
-          expr: redis_up{namespace="{{ .Release.Namespace }}", instance=~"{{ .Release.Name }}-redis-.*"} == 0
+          expr: redis_up{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redisdistributed-.*"} == 0
           for: 0m
           labels:
             severity: critical
             servicealert: "true"
             namespace: {{ .Release.Namespace }}
-            service: {{ .Values.name }}
+            service: {{ .Values.name | default .Release.Name | quote }}
           annotations:
             summary: 'Redis instance {{ .Release.Name }} is down'
             description: 'Redis instance {{ .Release.Name }} is not reachable'
+
+        # These charts set a container memory limit but no Redis maxmemory, so the
+        # real failure is the container being OOM-killed at its limit. Compare used
+        # bytes against the container limit (cadvisor) rather than maxmemory, which is 0.
+        - alert: RedisMemoryHigh
+          expr: (redis_memory_used_bytes{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redisdistributed-.*"} / on(namespace, pod) group_left() container_spec_memory_limit_bytes{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redisdistributed-.*", container="redis"}) * 100 > 90
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'Redis instance {{ .Release.Name }} memory usage is high'
+            description: 'Redis instance {{ .Release.Name }} is using more than 90% of its container memory limit and is approaching an OOM kill'
+
+        - alert: RedisEvictedKeys
+          expr: increase(redis_evicted_keys_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redisdistributed-.*"}[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'Redis instance {{ .Release.Name }} is evicting keys'
+            description: 'Redis instance {{ .Release.Name }} is evicting keys under memory pressure — cache entries and, if misconfigured, queue/stream data can be lost'
+
+        - alert: RedisMemoryFragmentationHigh
+          expr: redis_mem_fragmentation_ratio{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redisdistributed-.*"} > 1.5
+          for: 10m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'Redis instance {{ .Release.Name }} memory fragmentation is high'
+            description: 'Redis instance {{ .Release.Name }} has a memory fragmentation ratio above 1.5'
+
+        - alert: RedisLastBgsaveFailed
+          expr: redis_rdb_last_bgsave_status{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-redisdistributed-.*"} == 0
+          for: 0m
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'Redis instance {{ .Release.Name }} last RDB save failed'
+            description: 'The last background RDB save on Redis instance {{ .Release.Name }} failed — persistence is at risk'
