@@ -291,6 +291,27 @@ post_event() {
   return $rc
 }
 
+# image_lacks_shell reports whether a container's image has no sh at all —
+# distroless or scratch. The container must be running for docker to say so:
+# against a stopped one the exec fails with "is not running" instead, which
+# this does NOT match, so a scaled-to-zero container still takes the path it
+# always has.
+#
+# Matched on docker's own words for this one case rather than on any failure:
+# an exec can fail for other reasons, and calling those "no shell" would be
+# the same kind of wrong answer this exists to remove.
+image_lacks_shell() {
+  local out
+
+  out="$(docker exec -- "$1" sh -c : 2>&1)" && return 1
+
+  case "$out" in
+    *'"sh": executable file not found'*) return 0 ;;
+  esac
+
+  return 1
+}
+
 # open_session starts a terminal.
 #
 # The shell is started DIRECTLY — this process is already on the host, so a
@@ -318,6 +339,18 @@ open_session() {
 
     if ! docker inspect --type container -- "$container" >/dev/null 2>&1; then
       post_event "$session_id" "error" "container $container is not running on this VM"
+
+      return
+    fi
+
+    # Without this the pane ran `docker exec ... sh`, docker printed its
+    # "executable file not found" line and the pane closed with no reason
+    # given — which the platform reads as a container that was asleep, and
+    # answered with a wake and a sentence about starting a container that
+    # was running all along. Said here, the reason reaches the user as is.
+    if image_lacks_shell "$container"; then
+      post_event "$session_id" "error" \
+        "this container's image has no shell (sh), so a terminal can't be opened in it"
 
       return
     fi
