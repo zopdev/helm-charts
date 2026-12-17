@@ -305,6 +305,11 @@ post_event() {
 # keystroke and close on the VM, so a container whose sh is slow or stuck must
 # not freeze the other terminals. A timed-out probe matches nothing below and
 # falls through to the normal pane path.
+#
+# timeout kills the local `docker exec`, not the sh it started: a timed-out
+# probe's sh keeps running inside the container until it exits on its own.
+# Killing it would take another exec into the same stuck container, so each
+# open on such a container can leave one more of them behind.
 image_lacks_shell() {
   local out
 
