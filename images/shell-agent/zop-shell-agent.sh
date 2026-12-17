@@ -167,7 +167,7 @@ require_secure_relay() {
 # that never started: the UI says "connected" and nothing happens.
 require_tools() {
   local missing=()
-  for t in curl jq tmux; do
+  for t in curl jq tmux timeout; do
     command -v "$t" >/dev/null 2>&1 || missing+=("$t")
   done
 
@@ -300,10 +300,15 @@ post_event() {
 # Matched on docker's own words for this one case rather than on any failure:
 # an exec can fail for other reasons, and calling those "no shell" would be
 # the same kind of wrong answer this exists to remove.
+#
+# Bounded by a timeout: this runs in the one loop that applies every open,
+# keystroke and close on the VM, so a container whose sh is slow or stuck must
+# not freeze the other terminals. A timed-out probe matches nothing below and
+# falls through to the normal pane path.
 image_lacks_shell() {
   local out
 
-  out="$(docker exec -- "$1" sh -c : 2>&1)" && return 1
+  out="$(timeout -k 1 3 docker exec -- "$1" sh -c : 2>&1)" && return 1
 
   case "$out" in
     *'"sh": executable file not found'*) return 0 ;;
