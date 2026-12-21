@@ -73,8 +73,9 @@ keda:
   triggers: []
   # Scale on HTTP traffic with the KEDA HTTP add-on (https://keda.sh/http-add-on/).
   # Requires keda.enabled: true and the add-on installed in the cluster. Send the
-  # hosts' traffic to the add-on's interceptor proxy (for example, point your
-  # Ingress at keda-add-ons-http-interceptor-proxy), not to this Service.
+  # hosts' traffic to the add-on's interceptor proxy, not to this Service: e.g. an
+  # Ingress pointing at an ExternalName Service for keda-add-ons-http-interceptor-proxy.
+  # Do not set nginx.host with it (that Ingress would bypass the interceptor).
   # With minReplicas: 0 the app scales to zero when idle and wakes on a request.
   http:
     enabled: false
@@ -87,7 +88,7 @@ keda:
     concurrency: 100
     # Keep the app at 0 replicas and answer every request with pausedPage (HTTP 503).
     paused: false
-    # HTML served while paused (at most 32 KiB).
+    # HTML served while paused (at most 32768 characters).
     pausedPage: "<!doctype html><title>Paused</title><h1>This app is paused</h1>"
     # Optional: answer requests from another Service (e.g. a "starting" page)
     # while the app wakes from zero. Requests still count toward scaling up.
@@ -95,9 +96,9 @@ keda:
       # Service in the release namespace; empty disables the fallback.
       fallbackService: ""
       fallbackPort: 80
-      # How long a request waits for the app before the fallback answers it,
-      # e.g. "2s". Empty uses the add-on's own readiness timeout.
-      readinessTimeout: ""
+      # How long a request waits for the app before the fallback answers it.
+      # Empty falls back to the add-on's default, 30s when a fallback is set.
+      readinessTimeout: 2s
   #
   # Scale based on HTTP traffic (scale to zero when no traffic):
   # - type: prometheus

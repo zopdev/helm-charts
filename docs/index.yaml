@@ -2413,10 +2413,10 @@ entries:
   service:
   - apiVersion: v1
     appVersion: "1.0"
-    created: "2026-12-21T12:28:05.993641+05:30"
+    created: "2026-12-21T14:32:17.097162+05:30"
     description: Helm chart creates a deployment, service, hpa for a service along
       with serviceMonitor etc
-    digest: 06ddfa80a7609d768eb35d09398fdfe3c30e487096d1f80183783ccfbca534c2
+    digest: a32225665fb53313770057a39ed8b017b495825155358ff656e95d955660fd5c
     icon: https://zop.dev/logo.png
     maintainers:
     - name: ZopDev
@@ -3673,4 +3673,4 @@ entries:
     urls:
     - https://helm.zop.dev/zookeeper-operator-v0.0.1.tgz
     version: v0.0.1
-generated: "2026-12-21T12:28:05.992979+05:30"
+generated: "2026-12-21T14:32:17.096322+05:30"

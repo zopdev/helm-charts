@@ -1,3 +1,11 @@
+{{- if and .Values.keda .Values.keda.http .Values.keda.http.enabled }}
+{{- if not .Values.keda.enabled }}
+{{- fail "keda.http.enabled needs keda.enabled: true" }}
+{{- end }}
+{{- if and .Values.nginx .Values.nginx.host }}
+{{- fail "keda.http.enabled and nginx.host cannot be used together: the chart's Ingress would bypass the add-on's interceptor, so the app would never wake. Route the hosts to the interceptor instead (see README)" }}
+{{- end }}
+{{- end }}
 {{- if and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled }}
 ---
 # KEDA HTTP add-on route: the add-on's interceptor sends requests for these

@@ -15,7 +15,10 @@ metadata:
   labels:
     app: {{ .Values.name }}
 spec:
+  {{- /* KEDA owns the replica count; setting it here would reset it on every upgrade. */}}
+  {{- if not (and .Values.keda .Values.keda.enabled) }}
   replicas: {{ .Values.minReplicas }}
+  {{- end }}
   {{- with .Values.strategy }}
   strategy:
     {{- toYaml . | nindent 4 }}
@@ -158,7 +161,7 @@ spec:
           command: {{  tpl (toJson .Values.command) . }}
           {{- end}}
           {{- if .Values.args }}
-          args: {{ toJson .Values.args }}
+          args: {{ tpl (toJson .Values.args) . }}
           {{- end }}
           securityContext:
             {{- if .Values.securityContext }}
