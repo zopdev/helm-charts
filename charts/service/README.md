@@ -57,7 +57,7 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 | `minMemory` | string | Minimum memory resources required | `"128M"` |
 | `maxCPU` | string | Maximum CPU resources allowed | `"500m"` |
 | `maxMemory` | string | Maximum memory resources allowed | `"512M"` |
-| `minReplicas` | integer | Minimum number of replicas | `2` |
+| `minReplicas` | integer | Minimum number of replicas; `0` lets KEDA scale to zero | `2` |
 | `maxReplicas` | integer | Maximum number of replicas | `4` |
 | `minAvailable` | integer | Minimum number of pods that must be available during voluntary disruptions | `1` |
 
@@ -84,6 +84,24 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 | `envList` | list | Environment variables as a list | `[]` |
 | `envFrom.configmaps` | list | List of ConfigMaps to mount as environment variables | `[]` |
 | `envFrom.secrets` | list | List of Secrets to mount as environment variables | `[]` |
+| `command` | list | Container command (replaces the image's entrypoint) | `null` |
+| `args` | list | Container arguments (keeps the image's entrypoint) | `[]` |
+
+### KEDA HTTP Add-on (scale to zero on requests)
+
+Needs `keda.enabled: true` and the [KEDA HTTP add-on](https://keda.sh/http-add-on/) installed. The chart creates an `InterceptorRoute` for the hosts and adds the add-on's `external-push` trigger to its `ScaledObject`. Set `minReplicas: 0` to let the app sleep; traffic must reach it through the add-on's interceptor.
+
+| Parameter | Type | Description | Default |
+|-----------|------|-------------|---------|
+| `keda.http.enabled` | boolean | Route the app through the add-on and scale on its requests | `false` |
+| `keda.http.hosts` | list | Hostnames the add-on routes to this service (required when enabled) | `[]` |
+| `keda.http.scalerAddress` | string | The add-on's scaler, `<service>.<namespace>:<port>` | `keda-add-ons-http-external-scaler.keda:9090` |
+| `keda.http.concurrency` | integer | Requests in flight per replica before KEDA adds one | `100` |
+| `keda.http.paused` | boolean | Hold the app at 0 replicas (KEDA `paused-replicas`) and answer every request with `pausedPage` (HTTP 503) | `false` |
+| `keda.http.pausedPage` | string | HTML served while paused (at most 32 KiB) | a short "This app is paused" page |
+| `keda.http.coldStart.fallbackService` | string | Service in the release namespace that answers a request the app did not wake for in time (a starting page). Empty: requests wait for the app | `""` |
+| `keda.http.coldStart.fallbackPort` | integer | Port of `fallbackService` | `80` |
+| `keda.http.coldStart.readinessTimeout` | string | How long a request waits for the app to wake before the fallback answers it | `1s` |
 
 ### Volume Configuration
 

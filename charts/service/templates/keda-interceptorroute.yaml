@@ -1,0 +1,48 @@
+{{- if and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled }}
+---
+# KEDA HTTP add-on route: requests for these hosts reach this service
+# through the add-on's interceptor, which wakes it from zero.
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    app: {{ .Values.name }}
+spec:
+  target:
+    service: {{ .Values.name }}
+    port: 80
+  rules:
+    - hosts:
+        {{- if not .Values.keda.http.hosts }}{{ fail "keda.http.hosts needs at least one host" }}{{ end }}
+        {{- toYaml .Values.keda.http.hosts | nindent 8 }}
+  {{- if .Values.keda.http.paused }}
+  # Paused: every request gets this page; the app is never contacted.
+  staticRoutes:
+    - rules:
+        - hosts:
+            {{- toYaml .Values.keda.http.hosts | nindent 12 }}
+      responseMode: Always
+      response:
+        statusCode: 503
+        headers:
+          Content-Type: text/html; charset=utf-8
+        body: {{ .Values.keda.http.pausedPage | quote }}
+  {{- end }}
+  {{- with .Values.keda.http.coldStart }}
+  {{- if .fallbackService }}
+  # Cold start: hold a request this long while the app wakes (it counts
+  # toward scaling up), then answer it from the fallback (a starting page).
+  timeouts:
+    readiness: {{ .readinessTimeout | default "1s" | quote }}
+  coldStart:
+    fallback:
+      service:
+        name: {{ .fallbackService }}
+        port: {{ .fallbackPort | default 80 }}
+  {{- end }}
+  {{- end }}
+  scalingMetric:
+    concurrency:
+      targetValue: {{ .Values.keda.http.concurrency | default 100 }}
+{{- end }}

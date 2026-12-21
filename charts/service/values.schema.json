@@ -291,6 +291,15 @@
       },
       "mutable": false
     },
+    "args": {
+      "type": ["array", "null"],
+      "category": "advanced",
+      "description": "Arguments passed to the container, keeping the image's entrypoint",
+      "items": {
+        "type": "string"
+      },
+      "mutable": false
+    },
     "alerts": {
       "type": "object",
       "category": "advanced",

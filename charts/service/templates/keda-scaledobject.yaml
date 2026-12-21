@@ -4,10 +4,16 @@ apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
   name: {{ .Values.name }}
+  {{- if and .Values.keda.http .Values.keda.http.enabled .Values.keda.http.paused }}
+  annotations:
+    # Paused: KEDA scales the app to 0 and holds it there until resumed.
+    autoscaling.keda.sh/paused-replicas: "0"
+  {{- end }}
 spec:
   scaleTargetRef:
     name: {{ .Values.name }}
-  minReplicaCount: {{ .Values.minReplicas | default 2 }}
+  {{- /* 0 is a real value here (scale to zero); default only when unset */}}
+  minReplicaCount: {{ if kindIs "invalid" .Values.minReplicas }}2{{ else }}{{ .Values.minReplicas }}{{ end }}
   maxReplicaCount: {{ .Values.maxReplicas | default 4 }}
   {{- if .Values.keda.pollingInterval }}
   pollingInterval: {{ .Values.keda.pollingInterval }}
@@ -24,6 +30,15 @@ spec:
     replicas: {{ .Values.keda.fallback.replicas }}
   {{- end }}
   triggers:
+  {{- with .Values.keda.http }}
+  {{- if .enabled }}
+    # KEDA HTTP add-on: scale on the requests its interceptor counts
+    - type: external-push
+      metadata:
+        scalerAddress: {{ .scalerAddress | quote }}
+        interceptorRoute: {{ $.Values.name | quote }}
+  {{- end }}
+  {{- end }}
   {{- range .Values.keda.triggers }}
     - type: {{ .type }}
       metadata:

@@ -157,6 +157,9 @@ spec:
           {{- if .Values.command }}
           command: {{  tpl (toJson .Values.command) . }}
           {{- end}}
+          {{- if .Values.args }}
+          args: {{ toJson .Values.args }}
+          {{- end }}
           securityContext:
             {{- if .Values.securityContext }}
             {{- if .Values.Containers.privileged }}

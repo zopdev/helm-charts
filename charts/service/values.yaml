@@ -71,6 +71,25 @@ keda:
   #   failureThreshold: 3
   #   replicas: 2
   triggers: []
+  # KEDA HTTP add-on: wake on a request and scale on traffic.
+  # Needs the add-on installed; set minReplicas: 0 to sleep when idle.
+  http:
+    enabled: false
+    # Hostnames routed to this service through the add-on
+    hosts: []
+    # The add-on's scaler service, as <service>.<namespace>:<port>
+    scalerAddress: keda-add-ons-http-external-scaler.keda:9090
+    # Requests in flight per replica before KEDA adds one
+    concurrency: 100
+    # Paused: scale to 0 and answer every request with pausedPage
+    paused: false
+    pausedPage: "<!doctype html><title>Paused</title><h1>This app is paused</h1>"
+    # Cold start: with fallbackService set, a request is held readinessTimeout
+    # while the app wakes, then served by that Service (a starting page)
+    coldStart:
+      fallbackService: ""
+      fallbackPort: 80
+      readinessTimeout: 1s
   #
   # Scale based on HTTP traffic (scale to zero when no traffic):
   # - type: prometheus
@@ -143,6 +162,9 @@ envList:
 appSecrets: false
 
 command :
+
+# Container arguments; the image's entrypoint is kept
+args: []
 
 volumeMounts:
   emptyDir:
