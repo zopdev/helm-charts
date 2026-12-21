@@ -1,4 +1,7 @@
 {{- if .Values.alerts.enabled }}
+{{- /* With the KEDA HTTP add-on the app may sit at zero replicas (idle or paused), so the zero-replica alerts would be false. */}}
+{{- $http := and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled }}
+{{- $mayBeZero := and $http (or .Values.keda.http.paused (and (not (kindIs "invalid" .Values.minReplicas)) (eq (int .Values.minReplicas) 0))) }}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -12,6 +15,7 @@ spec:
   groups:
     - name: {{ .Release.Namespace }}.{{ .Values.name }}.rules
       rules:
+        {{- if not $mayBeZero }}
         # Alert if the number of pods goes down minimum over a period of time.
         - alert: {{ snakecase .Values.name }}_pod_below_minimum_replicas
           annotations:
@@ -23,6 +27,7 @@ spec:
             servicealert: "true"
             service: {{ .Values.name }}
             namespace: {{ .Release.Namespace }}
+        {{- end }}
         # Alert if the pod restarts.
         {{- if ne (int .Values.alerts.standard.infra.podRestartThreshold) -1 }}
         - alert: {{ snakecase .Values.name }}_pod_restarts
@@ -48,6 +53,7 @@ spec:
             service: {{ .Values.name }}
             namespace: {{ .Release.Namespace }}
         {{- end}}
+        {{- if not $mayBeZero }}
         # Alert if the deployment has zero replicas.
         - alert: {{ snakecase .Values.name }}_deployment_has_zero_replicas
           annotations:
@@ -58,6 +64,7 @@ spec:
             servicealert: "true"
             service: {{ .Values.name }}
             namespace: {{ .Release.Namespace }}
+        {{- end }}
         #  Alert if replica count crosses the threshold percentage of max pod count.
         {{- if ne (int .Values.maxReplicas) 1 }}
         - alert: {{ snakecase .Values.name }}_hpa_nearing_max_pod_count
