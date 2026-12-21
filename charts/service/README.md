@@ -85,23 +85,23 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 | `envFrom.configmaps` | list | List of ConfigMaps to mount as environment variables | `[]` |
 | `envFrom.secrets` | list | List of Secrets to mount as environment variables | `[]` |
 | `command` | list | Container command (replaces the image's entrypoint) | `null` |
-| `args` | list | Container arguments (keeps the image's entrypoint) | `[]` |
+| `args` | list | Container arguments, passed to the image's entrypoint | `[]` |
 
 ### KEDA HTTP Add-on (scale to zero on requests)
 
-Needs `keda.enabled: true` and the [KEDA HTTP add-on](https://keda.sh/http-add-on/) installed. The chart creates an `InterceptorRoute` for the hosts and adds the add-on's `external-push` trigger to its `ScaledObject`. Set `minReplicas: 0` to let the app sleep; traffic must reach it through the add-on's interceptor.
+Needs `keda.enabled: true` and the [KEDA HTTP add-on](https://keda.sh/http-add-on/) installed in the cluster. The chart creates an `InterceptorRoute` for the hosts and adds the add-on's `external-push` trigger to its `ScaledObject`. Send the hosts' traffic to the add-on's interceptor proxy (for example, point your Ingress at `keda-add-ons-http-interceptor-proxy`), not to this chart's Service. Set `minReplicas: 0` to let the app scale to zero when idle.
 
 | Parameter | Type | Description | Default |
 |-----------|------|-------------|---------|
 | `keda.http.enabled` | boolean | Route the app through the add-on and scale on its requests | `false` |
 | `keda.http.hosts` | list | Hostnames the add-on routes to this service (required when enabled) | `[]` |
-| `keda.http.scalerAddress` | string | The add-on's scaler, `<service>.<namespace>:<port>` | `keda-add-ons-http-external-scaler.keda:9090` |
-| `keda.http.concurrency` | integer | Requests in flight per replica before KEDA adds one | `100` |
+| `keda.http.scalerAddress` | string | The add-on's external scaler, `<service>.<namespace>:<port>`; the default matches the add-on's Helm chart installed in the `keda` namespace | `keda-add-ons-http-external-scaler.keda:9090` |
+| `keda.http.concurrency` | integer | Target concurrent requests per replica; KEDA adds replicas above it | `100` |
 | `keda.http.paused` | boolean | Hold the app at 0 replicas (KEDA `paused-replicas`) and answer every request with `pausedPage` (HTTP 503) | `false` |
 | `keda.http.pausedPage` | string | HTML served while paused (at most 32 KiB) | a short "This app is paused" page |
-| `keda.http.coldStart.fallbackService` | string | Service in the release namespace that answers a request the app did not wake for in time (a starting page). Empty: requests wait for the app | `""` |
+| `keda.http.coldStart.fallbackService` | string | Service in the release namespace that answers requests while the app wakes from zero, such as a "starting" page. Empty: requests wait for the app | `""` |
 | `keda.http.coldStart.fallbackPort` | integer | Port of `fallbackService` | `80` |
-| `keda.http.coldStart.readinessTimeout` | string | How long a request waits for the app to wake before the fallback answers it | `1s` |
+| `keda.http.coldStart.readinessTimeout` | string | How long a request waits for the app before the fallback answers it, e.g. `2s`. Empty: the add-on's own readiness timeout | `""` |
 
 ### Volume Configuration
 

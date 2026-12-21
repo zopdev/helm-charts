@@ -1,7 +1,7 @@
 {{- if and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled }}
 ---
-# KEDA HTTP add-on route: requests for these hosts reach this service
-# through the add-on's interceptor, which wakes it from zero.
+# KEDA HTTP add-on route: the add-on's interceptor sends requests for these
+# hosts to this service, scaling it up from zero when needed.
 apiVersion: http.keda.sh/v1beta1
 kind: InterceptorRoute
 metadata:
@@ -31,10 +31,12 @@ spec:
   {{- end }}
   {{- with .Values.keda.http.coldStart }}
   {{- if .fallbackService }}
-  # Cold start: hold a request this long while the app wakes (it counts
-  # toward scaling up), then answer it from the fallback (a starting page).
+  # Cold start: requests the app cannot answer in time (it is waking from
+  # zero) are answered by the fallback Service; they still count toward scaling.
+  {{- if .readinessTimeout }}
   timeouts:
-    readiness: {{ .readinessTimeout | default "1s" | quote }}
+    readiness: {{ .readinessTimeout | quote }}
+  {{- end }}
   coldStart:
     fallback:
       service:
