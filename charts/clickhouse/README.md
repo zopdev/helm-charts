@@ -68,7 +68,7 @@ The following table describes the configurable parameters of the ClickHouse Helm
 | **Input**                    | **Type**  | **Description**                                                                                       | **Default**     |
 |------------------------------|-----------|-------------------------------------------------------------------------------------------------------|-----------------|
 | `diskSize`                   | `string`  | Size of the persistent volume claim (PVC) for `/var/lib/clickhouse`.                                  | `"10Gi"`        |
-| `version`                    | `string`  | ClickHouse server image tag (`clickhouse/clickhouse-server:<version>`).                               | `"25.3"`        |
+| `version`                    | `string`  | ClickHouse server image tag (`clickhouse/clickhouse-server:<version>`).                               | `"26.8"`        |
 | `resources.requests.cpu`     | `string`  | Minimum CPU resources required by the ClickHouse container.                                           | `"500m"`        |
 | `resources.requests.memory`  | `string`  | Minimum memory resources required by the ClickHouse container.                                        | `"512M"`        |
 | `resources.limits.cpu`       | `string`  | Maximum CPU resources the ClickHouse container can use.                                               | `"2000m"`       |
@@ -91,7 +91,7 @@ resources:
     cpu: "2000m"
     memory: "2048M"
 
-version: "25.3"
+version: "26.8"
 
 customConfig: ""
 
