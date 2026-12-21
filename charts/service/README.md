@@ -57,7 +57,7 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 | `minMemory` | string | Minimum memory resources required | `"128M"` |
 | `maxCPU` | string | Maximum CPU resources allowed | `"500m"` |
 | `maxMemory` | string | Maximum memory resources allowed | `"512M"` |
-| `minReplicas` | integer | Minimum number of replicas; `0` lets KEDA scale to zero | `2` |
+| `minReplicas` | integer | Minimum number of replicas; `0` lets KEDA scale to zero with `keda.http.enabled` | `2` |
 | `maxReplicas` | integer | Maximum number of replicas | `4` |
 | `minAvailable` | integer | Minimum number of pods that must be available during voluntary disruptions | `1` |
 
@@ -89,19 +89,15 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 
 ### KEDA HTTP Add-on (scale to zero on requests)
 
-Needs `keda.enabled: true` and the [KEDA HTTP add-on](https://keda.sh/http-add-on/) installed in the cluster. The chart creates an `InterceptorRoute` for the hosts and adds the add-on's `external-push` trigger to its `ScaledObject`. Send the hosts' traffic to the add-on's interceptor proxy, not to this chart's Service. An Ingress can only use a Service in its own namespace, so create an `ExternalName` Service in the app's namespace for `keda-add-ons-http-interceptor-proxy.<add-on namespace>.svc.cluster.local` and point the Ingress at it (the add-on's "autoscale an app" guide shows this). Don't set `nginx.host` with `keda.http.enabled`: that Ingress would bypass the interceptor, so the render fails. Set `minReplicas: 0` to let the app scale to zero when idle; KEDA then owns the replica count, so the Deployment doesn't set `replicas`, and the zero-replica alerts are skipped.
+Needs `keda.enabled: true` and the [KEDA HTTP add-on](https://keda.sh/http-add-on/) installed in the cluster. The chart creates an `InterceptorRoute` for the hosts and adds the add-on's `external-push` trigger to its `ScaledObject`. Send the hosts' traffic to the add-on's interceptor proxy, not to this chart's Service. An Ingress can only use a Service in its own namespace, so create an `ExternalName` Service in the app's namespace for `keda-add-ons-http-interceptor-proxy.<add-on namespace>.svc.cluster.local` and point the Ingress at it (the add-on's "autoscale an app" guide shows this). Don't set `nginx.host` with `keda.http.enabled`: that Ingress would bypass the interceptor, so the render fails. Set `minReplicas: 0` to let the app scale to zero when idle (this needs `keda.http.enabled`; `keda.idleReplicaCount` can't be set with it). With `keda.http.enabled`, KEDA owns the replica count, so the Deployment doesn't set `replicas`, and the zero-replica alerts are skipped while the app can be at zero. Requests are scaled on 100 concurrent requests per replica.
 
 | Parameter | Type | Description | Default |
 |-----------|------|-------------|---------|
 | `keda.http.enabled` | boolean | Route the app through the add-on and scale on its requests | `false` |
 | `keda.http.hosts` | list | Hostnames the add-on routes to this service (required when enabled) | `[]` |
 | `keda.http.scalerAddress` | string | The add-on's external scaler, `<service>.<namespace>:<port>`; the default matches the add-on's Helm chart installed in the `keda` namespace | `keda-add-ons-http-external-scaler.keda:9090` |
-| `keda.http.concurrency` | integer | Target concurrent requests per replica; KEDA adds replicas above it | `100` |
-| `keda.http.paused` | boolean | Hold the app at 0 replicas (KEDA `paused-replicas`) and answer every request with `pausedPage` (HTTP 503) | `false` |
-| `keda.http.pausedPage` | string | HTML served while paused (at most 32768 characters) | a short "This app is paused" page |
-| `keda.http.coldStart.fallbackService` | string | Service in the release namespace that answers requests while the app wakes from zero, such as a "starting" page. Empty: requests wait for the app | `""` |
-| `keda.http.coldStart.fallbackPort` | integer | Port of `fallbackService` | `80` |
-| `keda.http.coldStart.readinessTimeout` | string | How long a request waits for the app before the fallback answers it. Empty: the add-on's default, 30s when a fallback is set | `2s` |
+| `keda.http.paused` | boolean | Hold the app at 0 replicas (KEDA `paused-replicas`) and answer every request with a short "This app is paused" page (HTTP 503) | `false` |
+| `keda.http.coldStart.fallbackService` | string | Service in the release namespace (port 80) that answers a request the app has not woken for within 2s, such as a "starting" page. Empty: requests wait for the app | `""` |
 
 ### Volume Configuration
 

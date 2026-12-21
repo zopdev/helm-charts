@@ -2,6 +2,9 @@
 {{- if not .Values.keda.enabled }}
 {{- fail "keda.http.enabled needs keda.enabled: true" }}
 {{- end }}
+{{- if not (kindIs "invalid" .Values.keda.idleReplicaCount) }}
+{{- fail "keda.http.enabled and keda.idleReplicaCount cannot be used together: set minReplicas: 0 to scale to zero with the add-on" }}
+{{- end }}
 {{- if and .Values.nginx .Values.nginx.host }}
 {{- fail "keda.http.enabled and nginx.host cannot be used together: the chart's Ingress would bypass the add-on's interceptor, so the app would never wake. Route the hosts to the interceptor instead (see README)" }}
 {{- end }}
@@ -35,24 +38,22 @@ spec:
         statusCode: 503
         headers:
           Content-Type: text/html; charset=utf-8
-        body: {{ .Values.keda.http.pausedPage | quote }}
+        body: "<!doctype html><title>Paused</title><h1>This app is paused</h1>"
   {{- end }}
   {{- with .Values.keda.http.coldStart }}
   {{- if .fallbackService }}
-  # Cold start: requests the app cannot answer in time (it is waking from
-  # zero) are answered by the fallback Service; they still count toward scaling.
-  {{- if .readinessTimeout }}
+  # Cold start: a request waits 2s for the app, then the fallback Service answers
+  # it while the app wakes from zero; it still counts toward scaling up.
   timeouts:
-    readiness: {{ .readinessTimeout | quote }}
-  {{- end }}
+    readiness: "2s"
   coldStart:
     fallback:
       service:
         name: {{ .fallbackService }}
-        port: {{ .fallbackPort | default 80 }}
+        port: 80
   {{- end }}
   {{- end }}
   scalingMetric:
     concurrency:
-      targetValue: {{ .Values.keda.http.concurrency | default 100 }}
+      targetValue: 100
 {{- end }}

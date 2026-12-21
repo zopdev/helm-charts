@@ -15,8 +15,8 @@ metadata:
   labels:
     app: {{ .Values.name }}
 spec:
-  {{- /* KEDA owns the replica count; setting it here would reset it on every upgrade. */}}
-  {{- if not (and .Values.keda .Values.keda.enabled) }}
+  {{- /* With the KEDA HTTP add-on, KEDA owns the count (it may be 0); an upgrade must not reset it. */}}
+  {{- if not (and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled) }}
   replicas: {{ .Values.minReplicas }}
   {{- end }}
   {{- with .Values.strategy }}

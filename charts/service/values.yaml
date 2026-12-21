@@ -84,21 +84,12 @@ keda:
     # The add-on's external scaler as <service>.<namespace>:<port>. The default
     # matches the add-on's Helm chart installed in the keda namespace.
     scalerAddress: keda-add-ons-http-external-scaler.keda:9090
-    # Target concurrent requests per replica; KEDA adds replicas above it.
-    concurrency: 100
-    # Keep the app at 0 replicas and answer every request with pausedPage (HTTP 503).
+    # Keep the app at 0 replicas and answer every request with a "paused" page (HTTP 503).
     paused: false
-    # HTML served while paused (at most 32768 characters).
-    pausedPage: "<!doctype html><title>Paused</title><h1>This app is paused</h1>"
-    # Optional: answer requests from another Service (e.g. a "starting" page)
-    # while the app wakes from zero. Requests still count toward scaling up.
     coldStart:
-      # Service in the release namespace; empty disables the fallback.
+      # Optional: a Service in the release namespace (e.g. a "starting" page, port 80)
+      # that answers a request the app has not woken for within 2s.
       fallbackService: ""
-      fallbackPort: 80
-      # How long a request waits for the app before the fallback answers it.
-      # Empty falls back to the add-on's default, 30s when a fallback is set.
-      readinessTimeout: 2s
   #
   # Scale based on HTTP traffic (scale to zero when no traffic):
   # - type: prometheus

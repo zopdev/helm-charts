@@ -12,8 +12,12 @@ metadata:
 spec:
   scaleTargetRef:
     name: {{ .Values.name }}
-  {{- /* 0 is a real value here (scale to zero); default only when unset */}}
-  minReplicaCount: {{ if kindIs "invalid" .Values.minReplicas }}2{{ else }}{{ .Values.minReplicas }}{{ end }}
+  {{- if and .Values.keda.http .Values.keda.http.enabled (not (kindIs "invalid" .Values.minReplicas)) }}
+  {{- /* With the HTTP add-on, 0 is a real value (scale to zero). */}}
+  minReplicaCount: {{ .Values.minReplicas }}
+  {{- else }}
+  minReplicaCount: {{ .Values.minReplicas | default 2 }}
+  {{- end }}
   maxReplicaCount: {{ .Values.maxReplicas | default 4 }}
   {{- if .Values.keda.pollingInterval }}
   pollingInterval: {{ .Values.keda.pollingInterval }}
