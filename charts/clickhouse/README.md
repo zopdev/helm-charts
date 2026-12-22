@@ -161,7 +161,7 @@ Use the `services` array to provision one database and user per application. For
 - a `ConfigMap` (`<release>-<database>-<name>-clickhouse-configmap`) with the connection details, and
 - a `Secret` (`<release>-<database>-<name>-clickhouse-database-secret`) holding the user's password.
 
-A short-lived init `Pod` (`clickhouse-init-<release>-<name>`) applies the SQL via `clickhouse-client`. Generated credentials are preserved across upgrades by reading back the existing secret.
+An init `Job` (`clickhouse-init-<release>-<name>`) applies the SQL via `clickhouse-client`. It runs as a Helm hook after every install and upgrade, so the release does not wait on it as a long-running workload, and it is removed once it succeeds. The SQL is idempotent, so re-running it on upgrade is safe. Generated credentials are preserved across upgrades by reading back the existing secret.
 
 ---
 

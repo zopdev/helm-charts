@@ -1,38 +1,48 @@
 {{- range $index, $service := .Values.services }}
-apiVersion: v1
-kind: Pod
+# Creates the service's database, user and grants. It runs as a Helm hook Job
+# after every install and upgrade, not as a plain Pod: Helm's --wait treats a
+# finished Pod as never ready, so a plain Pod made every upgrade time out. The
+# SQL is idempotent (IF NOT EXISTS), so running it on each upgrade is safe.
+apiVersion: batch/v1
+kind: Job
 metadata:
   name: clickhouse-init-{{ $.Release.Name }}-{{ $service.name }}
   namespace: {{ $.Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
-  containers:
-    - name: clickhouse-init-role
-      image: clickhouse/clickhouse-server:{{ $.Values.version }}
-      command: ["clickhouse-client"]
-      args:
-        - "--host"
-        - "{{ $.Release.Name }}-clickhouse"
-        - "--port"
-        - "9000"
-        - "--user"
-        - "default"
-        - "--password"
-        - "$(DEFAULT_PASSWORD)"
-        - "--queries-file"
-        - "/etc/config/db-init.sql"
-      env:
-        - name: DEFAULT_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: {{ $.Release.Name }}-clickhouse-default-secret
-              key: default-password
-      volumeMounts:
+  backoffLimit: 6
+  template:
+    spec:
+      containers:
+        - name: clickhouse-init-role
+          image: clickhouse/clickhouse-server:{{ $.Values.version }}
+          command: ["clickhouse-client"]
+          args:
+            - "--host"
+            - "{{ $.Release.Name }}-clickhouse"
+            - "--port"
+            - "9000"
+            - "--user"
+            - "default"
+            - "--password"
+            - "$(DEFAULT_PASSWORD)"
+            - "--queries-file"
+            - "/etc/config/db-init.sql"
+          env:
+            - name: DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Release.Name }}-clickhouse-default-secret
+                  key: default-password
+          volumeMounts:
+            - name: secret-volume
+              mountPath: /etc/config
+      volumes:
         - name: secret-volume
-          mountPath: /etc/config
-  volumes:
-    - name: secret-volume
-      secret:
-        secretName: {{ $.Release.Name }}-{{ $service.name }}-init-script
-  restartPolicy: OnFailure
+          secret:
+            secretName: {{ $.Release.Name }}-{{ $service.name }}-init-script
+      restartPolicy: OnFailure
 ---
 {{- end }}
