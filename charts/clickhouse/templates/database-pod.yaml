@@ -45,11 +45,13 @@ spec:
           command: ["/bin/bash", "-c"]
           # Wait for the server first: without --wait the hook can start while
           # ClickHouse is still loading, and plain retries could run out first.
+          # The client error is printed each time, so a wrong password shows in
+          # the Job log instead of looking like a slow server.
           args:
             - |
               set -euo pipefail
-              until clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --query "SELECT 1" >/dev/null 2>&1; do
-                echo "waiting for $CH_HOST"; sleep 5
+              until err=$(clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --query "SELECT 1" 2>&1); do
+                echo "waiting for $CH_HOST: $err"; sleep 5
               done
               clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --queries-file /etc/config/db-init.sql
           env:

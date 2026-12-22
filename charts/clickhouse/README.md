@@ -62,7 +62,10 @@ helm upgrade my-clickhouse zopdev/clickhouse --version 0.0.7 --wait --timeout 15
 
 If the upgrade fails after the new pod has started, fix the cause and upgrade again to go forward on 26.8, or restore the snapshot. Do not roll back to an older chart revision.
 
-If the new pod never became Ready, the corrected upgrade alone does not replace it: the StatefulSet uses the default `OrderedReady` policy and keeps waiting for the broken pod ([forced rollback](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#forced-rollback)). After applying the corrected upgrade, delete the pod so it is recreated from the new spec:
+If the new pod never became Ready, the corrected upgrade alone does not replace it: the StatefulSet uses the default `OrderedReady` policy and keeps waiting for the broken pod ([forced rollback](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#forced-rollback)). Delete the pod so it is recreated from the new spec, at one of these times:
+
+- while the corrected `helm upgrade --wait` is still waiting, from a second terminal, so the upgrade can finish and run the init Job; or
+- after the corrected upgrade has timed out, and then run the same `helm upgrade` again, because a timed-out upgrade is marked failed and its init Job does not run.
 
 ```bash
 kubectl delete pod <release>-clickhouse-0
@@ -195,6 +198,8 @@ Use the `services` array to provision one database and user per application. For
 - a `Secret` (`<release>-<database>-<name>-clickhouse-database-secret`) holding the user's password.
 
 An init `Job` (`clickhouse-init-<release>-<name>`) applies the SQL via `clickhouse-client`. It runs as a Helm hook after every install and upgrade. Helm waits for the Job to finish, even without `--wait`, and a Job that fails, or does not finish within `--timeout`, fails the install or upgrade. The Job is removed once it succeeds. The SQL is idempotent, so re-running it on upgrade is safe. A name longer than 63 characters is shortened, with a short hash of the full name added so two services cannot get the same name. Generated credentials are preserved across upgrades by reading back the existing secret.
+
+The init Job runs `/bin/bash` in the server image, so `services` needs an image tag that includes bash: the default and `-alpine` tags do, `-distroless` tags do not.
 
 ---
 

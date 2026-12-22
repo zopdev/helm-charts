@@ -241,7 +241,7 @@ entries:
     appVersion: "1.0"
     created: "2026-12-22T13:46:09.884377+05:30"
     description: Helm chart for deploying clickhouse datastore
-    digest: bcc62a2ceff1484587d34bb48dd1f93b3f8efed2aa1c5bf82235af29d015fa89
+    digest: 96ba1350066c6c8dfdd51ed76b661bcbf857537ed123a4fa28842348d75586fd
     icon: https://storage.googleapis.com/zopdev-blog-resources/1/files/originals/20260608/f641a725-da8d-450a-b57b-c959551a07bc-clickhouse.png
     maintainers:
     - name: ZopDev
