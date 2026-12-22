@@ -18,7 +18,7 @@
     "version": {
       "category": "runtime",
       "type": "string",
-      "default": "25.3",
+      "default": "26.8",
       "mutable": true
     },
     "resources": {

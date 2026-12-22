@@ -72,6 +72,15 @@ spec:
               name: interserver
             - containerPort: 9363
               name: metrics
+          # A large data directory can take minutes to load on start. The
+          # startup probe holds off liveness until /ping answers (up to 10 min),
+          # so the pod is not restarted mid-load during an upgrade.
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: 8123
+            periodSeconds: 10
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /ping

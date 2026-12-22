@@ -11,7 +11,7 @@ resources:
     memory: "2048M"
 
 # ClickHouse server image tag (clickhouse/clickhouse-server:<version>).
-version: "25.3"
+version: "26.8"
 
 # Extra ClickHouse configuration. Provided as a full XML document and mounted
 # into both config tree directories, layered on top of the defaults:

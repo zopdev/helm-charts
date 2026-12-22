@@ -1,38 +1,74 @@
 {{- range $index, $service := .Values.services }}
-apiVersion: v1
-kind: Pod
+{{- /* A Job name may be at most 63 characters (it is copied into the
+     job-name label). Longer names are cut and given a hash of the full
+     name, so two services cannot collide. Shorter names are unchanged. */}}
+{{- $jobName := printf "clickhouse-init-%s-%s" $.Release.Name $service.name }}
+{{- if gt (len $jobName) 63 }}
+{{- $jobName = printf "%s-%s" ($jobName | trunc 54 | trimSuffix "-") ($jobName | sha256sum | trunc 8) }}
+{{- end }}
+# Creates the service's database, user and grants. It runs as a Helm hook Job
+# after every install and upgrade, not as a plain Pod: Helm's --wait treats a
+# finished Pod as never ready, so a plain Pod made every upgrade time out. The
+# SQL is idempotent (IF NOT EXISTS), so running it on each upgrade is safe.
+apiVersion: batch/v1
+kind: Job
 metadata:
-  name: clickhouse-init-{{ $.Release.Name }}-{{ $service.name }}
+  name: {{ $jobName }}
   namespace: {{ $.Release.Namespace }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
-  containers:
-    - name: clickhouse-init-role
-      image: clickhouse/clickhouse-server:{{ $.Values.version }}
-      command: ["clickhouse-client"]
-      args:
-        - "--host"
-        - "{{ $.Release.Name }}-clickhouse"
-        - "--port"
-        - "9000"
-        - "--user"
-        - "default"
-        - "--password"
-        - "$(DEFAULT_PASSWORD)"
-        - "--queries-file"
-        - "/etc/config/db-init.sql"
-      env:
-        - name: DEFAULT_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: {{ $.Release.Name }}-clickhouse-default-secret
-              key: default-password
-      volumeMounts:
+  backoffLimit: 6
+  # Caps a Job that can never succeed (server never comes up, bad password).
+  activeDeadlineSeconds: 1800
+  # A failed Job is not removed by hook-succeeded or by helm uninstall, so it
+  # is cleaned up a day after it finishes.
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      {{- with $.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: clickhouse-init-role
+          image: clickhouse/clickhouse-server:{{ $.Values.version }}
+          command: ["/bin/bash", "-c"]
+          # Wait for the server first: without --wait the hook can start while
+          # ClickHouse is still loading, and plain retries could run out first.
+          # The client error is printed each time, so a wrong password shows in
+          # the Job log instead of looking like a slow server.
+          args:
+            - |
+              set -euo pipefail
+              until err=$(clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --query "SELECT 1" 2>&1); do
+                echo "waiting for $CH_HOST: $err"; sleep 5
+              done
+              clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --queries-file /etc/config/db-init.sql
+          env:
+            - name: CH_HOST
+              value: "{{ $.Release.Name }}-clickhouse"
+            - name: DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Release.Name }}-clickhouse-default-secret
+                  key: default-password
+          volumeMounts:
+            - name: secret-volume
+              mountPath: /etc/config
+      volumes:
         - name: secret-volume
-          mountPath: /etc/config
-  volumes:
-    - name: secret-volume
-      secret:
-        secretName: {{ $.Release.Name }}-{{ $service.name }}-init-script
-  restartPolicy: OnFailure
+          secret:
+            secretName: {{ $.Release.Name }}-{{ $service.name }}-init-script
+      restartPolicy: OnFailure
 ---
 {{- end }}
