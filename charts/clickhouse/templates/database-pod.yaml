@@ -20,24 +20,41 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 6
+  # Caps a Job that can never succeed (server never comes up, bad password).
+  activeDeadlineSeconds: 1800
+  # A failed Job is not removed by hook-succeeded or by helm uninstall, so it
+  # is cleaned up a day after it finishes.
+  ttlSecondsAfterFinished: 86400
   template:
     spec:
+      {{- with $.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: clickhouse-init-role
           image: clickhouse/clickhouse-server:{{ $.Values.version }}
-          command: ["clickhouse-client"]
+          command: ["/bin/bash", "-c"]
+          # Wait for the server first: without --wait the hook can start while
+          # ClickHouse is still loading, and plain retries could run out first.
           args:
-            - "--host"
-            - "{{ $.Release.Name }}-clickhouse"
-            - "--port"
-            - "9000"
-            - "--user"
-            - "default"
-            - "--password"
-            - "$(DEFAULT_PASSWORD)"
-            - "--queries-file"
-            - "/etc/config/db-init.sql"
+            - |
+              set -euo pipefail
+              until clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --query "SELECT 1" >/dev/null 2>&1; do
+                echo "waiting for $CH_HOST"; sleep 5
+              done
+              clickhouse-client --host "$CH_HOST" --port 9000 --user default --password "$DEFAULT_PASSWORD" --queries-file /etc/config/db-init.sql
           env:
+            - name: CH_HOST
+              value: "{{ $.Release.Name }}-clickhouse"
             - name: DEFAULT_PASSWORD
               valueFrom:
                 secretKeyRef:

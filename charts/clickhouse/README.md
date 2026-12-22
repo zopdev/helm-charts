@@ -39,6 +39,8 @@ helm install my-clickhouse zopdev/clickhouse
 
 You can customize the installation by providing a custom `values.yaml` file or overriding values via the command line.
 
+With `services` set, Helm waits for the init Job after the install. Use `--wait` with a longer timeout, for example `--wait --timeout 15m`, so the Job does not run out of time while ClickHouse starts.
+
 See [Helm Install Documentation](https://helm.sh/docs/helm/helm_install/) for further details.
 
 ---
@@ -59,6 +61,12 @@ helm upgrade my-clickhouse zopdev/clickhouse --version 0.0.7 --wait --timeout 15
 ```
 
 If the upgrade fails after the new pod has started, fix the cause and upgrade again to go forward on 26.8, or restore the snapshot. Do not roll back to an older chart revision.
+
+If the new pod never became Ready, the corrected upgrade alone does not replace it: the StatefulSet uses the default `OrderedReady` policy and keeps waiting for the broken pod ([forced rollback](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#forced-rollback)). After applying the corrected upgrade, delete the pod so it is recreated from the new spec:
+
+```bash
+kubectl delete pod <release>-clickhouse-0
+```
 
 To stay on the old server, pin it in your values:
 
