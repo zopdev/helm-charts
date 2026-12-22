@@ -1,4 +1,11 @@
 {{- range $index, $service := .Values.services }}
+{{- /* A Job name may be at most 63 characters (it is copied into the
+     job-name label). Longer names are cut and given a hash of the full
+     name, so two services cannot collide. Shorter names are unchanged. */}}
+{{- $jobName := printf "clickhouse-init-%s-%s" $.Release.Name $service.name }}
+{{- if gt (len $jobName) 63 }}
+{{- $jobName = printf "%s-%s" ($jobName | trunc 54 | trimSuffix "-") ($jobName | sha256sum | trunc 8) }}
+{{- end }}
 # Creates the service's database, user and grants. It runs as a Helm hook Job
 # after every install and upgrade, not as a plain Pod: Helm's --wait treats a
 # finished Pod as never ready, so a plain Pod made every upgrade time out. The
@@ -6,7 +13,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: clickhouse-init-{{ $.Release.Name }}-{{ $service.name }}
+  name: {{ $jobName }}
   namespace: {{ $.Release.Namespace }}
   annotations:
     helm.sh/hook: post-install,post-upgrade
