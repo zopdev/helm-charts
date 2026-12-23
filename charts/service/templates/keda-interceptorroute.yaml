@@ -1,0 +1,59 @@
+{{- if and .Values.keda .Values.keda.http .Values.keda.http.enabled }}
+{{- if not .Values.keda.enabled }}
+{{- fail "keda.http.enabled needs keda.enabled: true" }}
+{{- end }}
+{{- if not (kindIs "invalid" .Values.keda.idleReplicaCount) }}
+{{- fail "keda.http.enabled and keda.idleReplicaCount cannot be used together: set minReplicas: 0 to scale to zero with the add-on" }}
+{{- end }}
+{{- if and .Values.nginx .Values.nginx.host }}
+{{- fail "keda.http.enabled and nginx.host cannot be used together: the chart's Ingress would bypass the add-on's interceptor, so the app would never wake. Route the hosts to the interceptor instead (see README)" }}
+{{- end }}
+{{- end }}
+{{- if and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled }}
+---
+# KEDA HTTP add-on route: the add-on's interceptor sends requests for these
+# hosts to this service, scaling it up from zero when needed.
+apiVersion: http.keda.sh/v1beta1
+kind: InterceptorRoute
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    app: {{ .Values.name }}
+spec:
+  target:
+    service: {{ .Values.name }}
+    port: 80
+  rules:
+    - hosts:
+        {{- if not .Values.keda.http.hosts }}{{ fail "keda.http.hosts needs at least one host" }}{{ end }}
+        {{- toYaml .Values.keda.http.hosts | nindent 8 }}
+  {{- if .Values.keda.http.paused }}
+  # Paused: every request gets this page; the app is never contacted.
+  staticRoutes:
+    - rules:
+        - hosts:
+            {{- toYaml .Values.keda.http.hosts | nindent 12 }}
+      responseMode: Always
+      response:
+        statusCode: 503
+        headers:
+          Content-Type: text/html; charset=utf-8
+        body: "<!doctype html><title>Paused</title><h1>This app is paused</h1>"
+  {{- end }}
+  {{- with .Values.keda.http.coldStart }}
+  {{- if .fallbackService }}
+  # Cold start: a request waits 2s for the app, then the fallback Service answers
+  # it while the app wakes from zero; it still counts toward scaling up.
+  timeouts:
+    readiness: "2s"
+  coldStart:
+    fallback:
+      service:
+        name: {{ .fallbackService }}
+        port: 80
+  {{- end }}
+  {{- end }}
+  scalingMetric:
+    concurrency:
+      targetValue: 100
+{{- end }}

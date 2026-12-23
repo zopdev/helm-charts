@@ -47,3 +47,39 @@ spec:
           annotations:
             summary: 'PostgreSQL instance {{ .Release.Name }} has dead-locks'
             description: 'PostgreSQL instance {{ .Release.Name }} has dead-locks'
+
+        - alert: PostgresqlDown
+          expr: pg_up{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-postgres-.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'PostgreSQL instance {{ .Release.Name }} is down'
+            description: 'PostgreSQL instance {{ .Release.Name }} is not responding to the exporter (pg_up == 0)'
+
+        - alert: PostgresqlReplicationLag
+          expr: pg_replication_lag_seconds{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-postgres-.*"} > 30
+          for: 5m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'PostgreSQL instance {{ .Release.Name }} replication lag is high'
+            description: 'PostgreSQL instance {{ .Release.Name }} has streaming replication lag above 30 seconds'
+
+        - alert: PostgresqlDeadTuplesHigh
+          expr: pg_stat_user_tables_n_dead_tup{namespace="{{ .Release.Namespace }}", pod=~"{{ .Release.Name }}-postgres-.*"} > 100000
+          for: 30m
+          labels:
+            severity: warning
+            servicealert: "true"
+            namespace: {{ .Release.Namespace }}
+            service: {{ .Values.name | default .Release.Name | quote }}
+          annotations:
+            summary: 'PostgreSQL instance {{ .Release.Name }} has many dead tuples'
+            description: 'A table on PostgreSQL instance {{ .Release.Name }} has more than 100k dead tuples — autovacuum may be falling behind'

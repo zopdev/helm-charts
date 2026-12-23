@@ -91,6 +91,7 @@ is enough to renew without hurry:
 | `prometheus.image` | Prometheus image | `prom/prometheus:v2.49.0` |
 | `prometheus.scrapeInterval` | How often each target is probed | `30s` |
 | `prometheus.servicePort` | Port Prometheus is served on | `9090` |
+| `operatorProbe.enabled` | Create a `Probe` CRD and a `PrometheusRule` so a cluster-wide Prometheus Operator probes the same targets and alerts on them (see below) | `false` |
 
 Probing is not free for the target: a 30s interval means 2,880 requests per day
 per URL. Raise `scrapeInterval` for endpoints that are expensive to serve or
@@ -99,6 +100,23 @@ rate limited.
 This chart runs its own Prometheus rather than emitting a ServiceMonitor, so it
 is self-contained and needs no Prometheus Operator — but its data is also
 separate from a cluster-wide Prometheus, and is not retained across pod restarts.
+
+### Operator-native probing and alerting (`operatorProbe.enabled`)
+
+Set `operatorProbe.enabled: true` to also hand the same targets to a cluster-wide
+Prometheus Operator. It renders:
+
+- a `Probe` CRD that points the operator's Prometheus at this chart's
+  blackbox-exporter, so probe history lands in your central Prometheus alongside
+  everything else; and
+- a `PrometheusRule` with `EndpointDown`, `TLSCertExpiringSoon`,
+  `TLSCertExpiringCritical` and `ProbeHighLatency`, labelled `release: prometheus`
+  so a kube-prometheus-stack `ruleSelector` picks them up.
+
+Prerequisites: the `Probe` and `PrometheusRule` CRDs must exist (install the
+Prometheus Operator / kube-prometheus-stack first), and the operator's
+`probeSelector`/`ruleSelector` must match these objects. Left at the default
+`false`, neither object is created and the chart behaves exactly as before.
 
 ---
 

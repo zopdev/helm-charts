@@ -12,6 +12,7 @@ extraAnnotations:
 Containers:
   privileged: false
 
+securityContext: {}                             # Empty = legacy behaviour; set keys below to enable hardening
 # securityContext:                              # Opt-in: uncomment to enable pod and container security hardening
 #   runAsNonRoot: true                           # Enforce non-root execution
 #   runAsUser: 1000                              # UID for the pod
@@ -70,6 +71,25 @@ keda:
   #   failureThreshold: 3
   #   replicas: 2
   triggers: []
+  # Scale on HTTP traffic with the KEDA HTTP add-on (https://keda.sh/http-add-on/).
+  # Requires keda.enabled: true and the add-on installed in the cluster. Send the
+  # hosts' traffic to the add-on's interceptor proxy, not to this Service: e.g. an
+  # Ingress pointing at an ExternalName Service for keda-add-ons-http-interceptor-proxy.
+  # Do not set nginx.host with it (that Ingress would bypass the interceptor).
+  # With minReplicas: 0 the app scales to zero when idle and wakes on a request.
+  http:
+    enabled: false
+    # Hostnames the interceptor routes to this service; at least one is required.
+    hosts: []
+    # The add-on's external scaler as <service>.<namespace>:<port>. The default
+    # matches the add-on's Helm chart installed in the keda namespace.
+    scalerAddress: keda-add-ons-http-external-scaler.keda:9090
+    # Keep the app at 0 replicas and answer every request with a "paused" page (HTTP 503).
+    paused: false
+    coldStart:
+      # Optional: a Service in the release namespace (e.g. a "starting" page, port 80)
+      # that answers a request the app has not woken for within 2s.
+      fallbackService: ""
   #
   # Scale based on HTTP traffic (scale to zero when no traffic):
   # - type: prometheus
@@ -142,6 +162,9 @@ envList:
 appSecrets: false
 
 command :
+
+# Container arguments, passed to the image's entrypoint (unlike command, which replaces it)
+args: []
 
 volumeMounts:
   emptyDir:

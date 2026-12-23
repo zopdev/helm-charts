@@ -39,7 +39,43 @@ helm install my-clickhouse zopdev/clickhouse
 
 You can customize the installation by providing a custom `values.yaml` file or overriding values via the command line.
 
+With `services` set, Helm waits for the init Job after the install. Use `--wait` with a longer timeout, for example `--wait --timeout 15m`, so the Job does not run out of time while ClickHouse starts.
+
 See [Helm Install Documentation](https://helm.sh/docs/helm/helm_install/) for further details.
+
+---
+
+## Upgrading to 0.0.7
+
+Chart `0.0.7` moves the default ClickHouse server from `25.3` to `26.8`. **This upgrade is one-way.** Once 26.8 has started on an existing volume, it rewrites ClickHouse's own `system.*_log` tables in a format 25.3 cannot read, so 25.3 no longer starts on that volume. A `helm rollback`, or the automatic rollback of `--atomic` / `--rollback-on-failure`, then leaves ClickHouse down. Your data is not lost: starting 26.8 again on the volume reads it back. ClickHouse supports upgrades and downgrades only within about one year ([update guide](https://clickhouse.com/docs/operations/update)).
+
+Before you upgrade:
+
+1. **Snapshot the volume** (the PVC `<release>-clickhouse-persistent-storage-<release>-clickhouse-0`) with your cloud's disk snapshot tool.
+2. **Read the breaking changes** between 25.3 and 26.8 in the [ClickHouse changelog](https://clickhouse.com/docs/whats-new/changelog) (the "Backward Incompatible Change" entries). For example, async inserts are on by default from 26.2, and `LIVE VIEW` tables must be removed before upgrading (25.11).
+
+Upgrade without automatic rollback, and give a large data directory time to load:
+
+```bash
+helm upgrade my-clickhouse zopdev/clickhouse --version 0.0.7 --wait --timeout 15m
+```
+
+If the upgrade fails after the new pod has started, fix the cause and upgrade again to go forward on 26.8, or restore the snapshot. Do not roll back to an older chart revision.
+
+If the new pod never became Ready, the corrected upgrade alone does not replace it: the StatefulSet uses the default `OrderedReady` policy and keeps waiting for the broken pod ([forced rollback](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/#forced-rollback)). Delete the pod so it is recreated from the new spec, at one of these times:
+
+- while the corrected `helm upgrade --wait` is still waiting, from a second terminal, so the upgrade can finish and run the init Job; or
+- after the corrected upgrade has timed out, and then run the same `helm upgrade` again, because a timed-out upgrade is marked failed and its init Job does not run.
+
+```bash
+kubectl delete pod <release>-clickhouse-0
+```
+
+To stay on the old server, pin it in your values:
+
+```yaml
+version: "25.3"
+```
 
 ---
 
@@ -68,7 +104,7 @@ The following table describes the configurable parameters of the ClickHouse Helm
 | **Input**                    | **Type**  | **Description**                                                                                       | **Default**     |
 |------------------------------|-----------|-------------------------------------------------------------------------------------------------------|-----------------|
 | `diskSize`                   | `string`  | Size of the persistent volume claim (PVC) for `/var/lib/clickhouse`.                                  | `"10Gi"`        |
-| `version`                    | `string`  | ClickHouse server image tag (`clickhouse/clickhouse-server:<version>`).                               | `"25.3"`        |
+| `version`                    | `string`  | ClickHouse server image tag (`clickhouse/clickhouse-server:<version>`).                               | `"26.8"`        |
 | `resources.requests.cpu`     | `string`  | Minimum CPU resources required by the ClickHouse container.                                           | `"500m"`        |
 | `resources.requests.memory`  | `string`  | Minimum memory resources required by the ClickHouse container.                                        | `"512M"`        |
 | `resources.limits.cpu`       | `string`  | Maximum CPU resources the ClickHouse container can use.                                               | `"2000m"`       |
@@ -91,7 +127,7 @@ resources:
     cpu: "2000m"
     memory: "2048M"
 
-version: "25.3"
+version: "26.8"
 
 customConfig: ""
 
@@ -161,7 +197,9 @@ Use the `services` array to provision one database and user per application. For
 - a `ConfigMap` (`<release>-<database>-<name>-clickhouse-configmap`) with the connection details, and
 - a `Secret` (`<release>-<database>-<name>-clickhouse-database-secret`) holding the user's password.
 
-A short-lived init `Pod` (`clickhouse-init-<release>-<name>`) applies the SQL via `clickhouse-client`. Generated credentials are preserved across upgrades by reading back the existing secret.
+An init `Job` (`clickhouse-init-<release>-<name>`) applies the SQL via `clickhouse-client`. It runs as a Helm hook after every install and upgrade. Helm waits for the Job to finish, even without `--wait`, and a Job that fails, or does not finish within `--timeout`, fails the install or upgrade. The Job is removed once it succeeds. The SQL is idempotent, so re-running it on upgrade is safe. A name longer than 63 characters is shortened, with a short hash of the full name added so two services cannot get the same name. Generated credentials are preserved across upgrades by reading back the existing secret.
+
+The init Job runs `/bin/bash` in the server image, so `services` needs an image tag that includes bash: the default and `-alpine` tags do, `-distroless` tags do not.
 
 ---
 

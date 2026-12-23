@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Hello, {{NAME}} · {{APP_NAME}}</title>
+<style>
+  /* Tokens match the ZopDay onboarding design (dark first, light via the
+     OS setting). No web fonts or CDN: IBM Plex Sans if installed, else the
+     system UI font. */
+  :root {
+    --surface: #15191C;
+    --ink: #E8EBEE;
+    --ink-2: #AEB6BF;
+    --ink-3: #959EA8;
+    --dep: #F58549;
+    --dep-text: #F8A274;
+    --dep-ink: #1A0E06;
+    --font: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --surface: #FFFFFF;
+      --ink: #111827;
+      --ink-2: #4B5563;
+      --ink-3: #5F6B7A;
+      --dep-text: #B04A10;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 40px 16px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+    max-width: 960px;
+    text-align: center;
+    animation: rise .7s cubic-bezier(.16, 1, .3, 1) both;
+  }
+  small { font-size: 0.8125rem; color: var(--ink-3); }
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 7vw, 3rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+  }
+  h1 span { color: var(--dep-text); }
+  p { margin: 0; font-size: 0.875rem; color: var(--ink-2); }
+  a {
+    margin-top: 14px;
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: var(--dep);
+    color: var(--dep-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a:hover { filter: brightness(1.06); }
+  a:focus-visible { outline: 2px solid var(--dep-text); outline-offset: 2px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { main { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <small>Hello from ZopDay</small>
+  <h1>Hello, <span>{{NAME}}</span></h1>
+  <p>Deployed with ZopDay</p>
+  <a href="https://zop.dev" rel="noopener">Learn about ZopDay</a>
+</main>
+</body>
+</html>

@@ -15,7 +15,10 @@ metadata:
   labels:
     app: {{ .Values.name }}
 spec:
+  {{- /* With the KEDA HTTP add-on, KEDA owns the count (it may be 0); an upgrade must not reset it. */}}
+  {{- if not (and .Values.keda .Values.keda.enabled .Values.keda.http .Values.keda.http.enabled) }}
   replicas: {{ .Values.minReplicas }}
+  {{- end }}
   {{- with .Values.strategy }}
   strategy:
     {{- toYaml . | nindent 4 }}
@@ -157,6 +160,9 @@ spec:
           {{- if .Values.command }}
           command: {{  tpl (toJson .Values.command) . }}
           {{- end}}
+          {{- if .Values.args }}
+          args: {{ tpl (toJson .Values.args) . }}
+          {{- end }}
           securityContext:
             {{- if .Values.securityContext }}
             {{- if .Values.Containers.privileged }}

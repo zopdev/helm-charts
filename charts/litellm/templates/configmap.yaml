@@ -7,4 +7,15 @@ metadata:
     {{- include "litellm.labels" . | nindent 4 }}
 data:
   config.yaml: |
-{{ toYaml .Values.proxy_config | indent 4 }}
+{{- $cfg := deepCopy .Values.proxy_config }}
+{{- if .Values.metrics.enabled }}
+    {{- /* metrics.enabled drives the ServiceMonitor and PrometheusRule; LiteLLM only serves /metrics when "prometheus" is in litellm_settings.callbacks, so inject it here (merged with any user-set callbacks) to keep the scrape and the rules honest. */}}
+{{- $ls := default dict $cfg.litellm_settings }}
+{{- $cbs := default list $ls.callbacks }}
+{{- if not (has "prometheus" $cbs) }}
+{{- $cbs = append $cbs "prometheus" }}
+{{- end }}
+{{- $_ := set $ls "callbacks" $cbs }}
+{{- $_ := set $cfg "litellm_settings" $ls }}
+{{- end }}
+{{ toYaml $cfg | indent 4 }}
