@@ -76,6 +76,8 @@ The Redis Helm chart provides a variety of configurable parameters. The table be
 | `resources.limits.cpu`   | `string`  | Maximum CPU resources the Redis container can use.                                               | `"1500m"`            |
 | `resources.limits.memory` | `string` | Maximum memory resources the Redis container can use.                                            | `"1Gi"`              |
 | `diskSize`               | `string`  | Size of the persistent volume claim (PVC) for storing Redis data.                               | `"10Gi"`             |
+| `checkStreams` | `bool` | Export stream and consumer-group metrics (`redis_stream_*`) from the redis exporter. | `true` |
+| `checkStreamsDbs` | `list` | DBs to scan for streams. Each scrape (every 30 s) walks every key in these DBs, on the Redis thread. On a large instance, list only the DBs that hold streams, or set `checkStreams` to `false`. | `[0..15]` |
 | `updateStrategy.type`    | `string`  | Update strategy for the deployment. Options: `RollingUpdate` or `Recreate`.                     | `RollingUpdate`      |
 
 You can override these values in a `values.yaml` file or pass them as flags during installation.
