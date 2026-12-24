@@ -18,8 +18,8 @@
     "checkStreams": {
       "category": "runtime",
       "type": "boolean",
-      "description": "Export stream and consumer-group metrics (redis_stream_*) from the redis exporter. Scans every DB in checkStreamsDbs.",
-      "default": true,
+      "description": "Export stream and consumer-group metrics (redis_stream_*) from the redis exporter. Off by default: each scrape walks every key in the DBs listed in checkStreamsDbs.",
+      "default": false,
       "mutable": true
     },
     "checkStreamsDbs": {

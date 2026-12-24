@@ -73,8 +73,8 @@ The table below outlines the essential global configuration options. For specifi
 | `image.repository`   | String  | Repository for the Redis image.            | `redis`                   |
 | `image.tag`          | String  | Redis image tag.                           | `6.2.13`                  |
 | `image.pullPolicy`   | String  | Image pull policy.                         | `IfNotPresent`            |
-| `checkStreams` | Bool | Export stream and consumer-group metrics (`redis_stream_*`) from the redis exporter. | `true` |
-| `checkStreamsDbs` | List | DBs to scan for streams. Each scrape (every 30 s) walks every key in these DBs, on the Redis thread. On a large instance, list only the DBs that hold streams, or set `checkStreams` to `false`. | `[0..15]` |
+| `checkStreams` | Bool | Export stream and consumer-group metrics (`redis_stream_*`) from the redis exporter. Off by default, because each scrape walks the keyspace. | `false` |
+| `checkStreamsDbs` | List | DBs to scan for streams when `checkStreams` is `true`. Each scrape (every 30 s) walks every key in these DBs, on the Redis thread. On a large instance, list only the DBs that hold streams. | `[0..15]` |
 
 ---
 
