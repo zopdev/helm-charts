@@ -73,6 +73,10 @@ The table below outlines the essential global configuration options. For specifi
 | `image.repository`   | String  | Repository for the Redis image.            | `redis`                   |
 | `image.tag`          | String  | Redis image tag.                           | `6.2.13`                  |
 | `image.pullPolicy`   | String  | Image pull policy.                         | `IfNotPresent`            |
+| `checkStreams` | Bool | Export stream and consumer-group metrics (`redis_stream_*`) from the redis exporter. Off by default, because each scrape walks the keyspace. | `false` |
+| `checkStreamsDbs` | List | DBs to scan for streams when `checkStreams` is `true`. Each scrape (every 30 s) walks every key in these DBs, on the Redis thread. On a large instance, list only the DBs that hold streams. | `[0..15]` |
+| `checkStreamsPattern` | String | Glob of the stream keys to export, for example `orders:*`. A narrower one gives fewer series, not a cheaper scan. | `*` |
+| `checkStreamsConsumers` | Bool | Export the per-consumer metrics (`redis_stream_group_consumer_*`). Set `false` when consumers are named after pods and never deleted: each rollout then adds series for good. | `true` |
 
 ---
 
@@ -171,6 +175,22 @@ Key metrics include:
 - Command statistics
 - Replication status
 - Connection metrics
+
+### Stream lag on Redis 6.2
+
+Redis 6.2, the version this chart runs, does not report the lag of a consumer group. `redis_stream_group_lag` and `redis_stream_group_entries_read` are then always `0`, with any exporter version. Redis 7.0 and later report them.
+
+On 6.2, use the time lag in seconds. It needs the default entry IDs (`XADD key *`), which start with a time in milliseconds:
+
+```promql
+(
+  redis_stream_last_generated_id
+  - on (namespace, pod, db, stream) group_right ()
+  redis_stream_group_last_delivered_id
+) / 1000
+```
+
+It is 0 when the group has read every entry. A group created from ID `0` that has read nothing shows a very large value.
 
 ---
 

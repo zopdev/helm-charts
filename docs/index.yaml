@@ -2195,6 +2195,21 @@ entries:
       type: datasource
     apiVersion: v2
     appVersion: "1.0"
+    created: "2026-12-24T14:49:43.386519+05:30"
+    description: Helm chart deploys redis instance
+    digest: 518af79c44648b8aa5c11205f04937ba588f2567e7881b4ebeb1a1de2df8e8d6
+    icon: https://storage.googleapis.com/zopdev-test-bucket/zop/files/originals/20241119/a322e6a1-2433-4ff5-b778-6372fc27bedd-cdnlogocomredis2min111.jpg
+    maintainers:
+    - name: ZopDev
+      url: zop.dev
+    name: redis
+    urls:
+    - https://helm.zop.dev/redis-v0.0.8.tgz
+    version: v0.0.8
+  - annotations:
+      type: datasource
+    apiVersion: v2
+    appVersion: "1.0"
     created: "2026-12-22T13:46:09.935326+05:30"
     description: Helm chart deploys redis instance
     digest: 72c60da045bd0d9940d06e7a82197e418bab02e2b51dabee6305c8426bc5e623
@@ -2295,6 +2310,21 @@ entries:
     - https://helm.zop.dev/redis-v0.0.1.tgz
     version: v0.0.1
   redisdistributed:
+  - annotations:
+      type: datasource
+    apiVersion: v2
+    appVersion: "1.0"
+    created: "2026-12-24T14:49:43.386833+05:30"
+    description: Helm chart deploys redis distributed instance
+    digest: 9d5069792627397b45f5ea346e737c6a928051938849b02cb4ac3aaa5b83282d
+    icon: https://storage.googleapis.com/zopdev-test-bucket/zop/files/originals/20241227/beaa0bf2-efc3-4096-9616-69568624a7d6-redisdistributed.png
+    maintainers:
+    - name: ZopDev
+      url: zop.dev
+    name: redisdistributed
+    urls:
+    - https://helm.zop.dev/redisdistributed-v0.0.12.tgz
+    version: v0.0.12
   - annotations:
       type: datasource
     apiVersion: v2
@@ -3688,4 +3718,4 @@ entries:
     urls:
     - https://helm.zop.dev/zookeeper-operator-v0.0.1.tgz
     version: v0.0.1
-generated: "2026-12-22T13:46:09.87671+05:30"
+generated: "2026-12-24T14:49:43.385932+05:30"

@@ -2,6 +2,22 @@ diskSize: "10Gi"
 
 version: "6.2.13"
 
+# Export stream and consumer-group metrics (redis_stream_*) from the redis
+# exporter. It finds streams in every DB listed in checkStreamsDbs, whatever
+# their name. The exporter (v1.92.0+) sends SCAN ... TYPE stream (Redis 6.0+), so Redis
+# skips non-stream keys: no XINFO call and no error log per data key. Each
+# scrape still walks the keyspace of the listed DBs; on a very large instance
+# list only the DBs that hold streams. Off by default for that reason; set
+# checkStreams true on an instance that uses streams.
+checkStreams: false
+checkStreamsDbs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+# Glob of the stream keys to export. A narrower one gives fewer series, not a
+# cheaper scan. It cannot hold a comma, "=", "%", a quote or a backslash.
+checkStreamsPattern: "*"
+# Per-consumer metrics (redis_stream_group_consumer_*). Set false when consumers
+# are named after pods and never deleted: each rollout then adds series for good.
+checkStreamsConsumers: true
+
 # Resource configuration
 resources:
   requests:

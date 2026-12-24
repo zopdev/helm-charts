@@ -15,6 +15,38 @@
           "required": ["name"]
         }
       },
+    "checkStreams": {
+      "category": "runtime",
+      "type": "boolean",
+      "description": "Export stream and consumer-group metrics (redis_stream_*) from the redis exporter. Off by default: each scrape walks every key in the DBs listed in checkStreamsDbs.",
+      "default": false,
+      "mutable": true
+    },
+    "checkStreamsDbs": {
+      "category": "runtime",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0, "maximum": 15 },
+      "description": "DBs scanned for streams. Each scrape walks the keyspace of the listed DBs; on a very large instance list only the DBs that hold streams.",
+      "default": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "mutable": true
+    },
+    "checkStreamsPattern": {
+      "category": "runtime",
+      "type": "string",
+      "pattern": "^[^,=%\"'\\\\\\s]+$",
+      "description": "Glob of the stream keys to export. A narrower one gives fewer series, not a cheaper scan.",
+      "default": "*",
+      "mutable": true
+    },
+    "checkStreamsConsumers": {
+      "category": "runtime",
+      "type": "boolean",
+      "description": "Export per-consumer stream metrics. Set false when consumers are named after pods and never deleted, because each rollout then adds series for good.",
+      "default": true,
+      "mutable": true
+    },
     "diskSize": {
       "category": "compute",
       "type": "string",

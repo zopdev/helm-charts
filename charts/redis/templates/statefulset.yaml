@@ -66,10 +66,10 @@ spec:
 
           volumeMounts:
             - name: {{.Release.Name }}-redis-persistent-storage
-              mountPath: /var/lib/redis
+              mountPath: /data
 
         - name: redis-exporter
-          image: oliver006/redis_exporter:v1.74.0
+          image: oliver006/redis_exporter:v1.96.0
           ports:
             - containerPort: 2121
               name: metrics
@@ -77,11 +77,20 @@ spec:
             - name: REDIS_ADDR
               value: "redis://localhost:6379"
             - name: REDIS_EXPORTER_DEBUG
-              value: "true"
+              value: "false"
             - name: REDIS_EXPORTER_WEB_LISTEN_ADDRESS
               value: ":2121"
             - name: REDIS_EXPORTER_EXCLUDE_LATENCY_HISTOGRAM_METRICS
               value: "true"
+            {{- if .Values.checkStreams }}
+            {{- $pattern := .Values.checkStreamsPattern | default "*" }}
+            - name: REDIS_EXPORTER_CHECK_STREAMS
+              value: "{{ range $i, $db := .Values.checkStreamsDbs | default (until 16) }}{{ if $i }},{{ end }}db{{ $db }}={{ $pattern }}{{ end }}"
+            {{- if eq (toString .Values.checkStreamsConsumers) "false" }}
+            - name: REDIS_EXPORTER_STREAMS_EXCLUDE_CONSUMER_METRICS
+              value: "true"
+            {{- end }}
+            {{- end }}
           resources:
             requests:
               memory: "50Mi"
