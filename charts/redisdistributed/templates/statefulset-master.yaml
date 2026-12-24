@@ -94,14 +94,19 @@ spec:
             - name: REDIS_ADDR
               value: "redis://localhost:6379"
             - name: REDIS_EXPORTER_DEBUG
-              value: "true"
+              value: "false"
             - name: REDIS_EXPORTER_WEB_LISTEN_ADDRESS
               value: ":2121"
             - name: REDIS_EXPORTER_EXCLUDE_LATENCY_HISTOGRAM_METRICS
               value: "true"
-            {{- if and .Values.checkStreams .Values.checkStreamsDbs }}
+            {{- if .Values.checkStreams }}
+            {{- $pattern := .Values.checkStreamsPattern | default "*" }}
             - name: REDIS_EXPORTER_CHECK_STREAMS
-              value: {{ range $i, $db := .Values.checkStreamsDbs }}{{ if $i }},{{ end }}db{{ $db }}=*{{ end }}
+              value: "{{ range $i, $db := .Values.checkStreamsDbs | default (until 16) }}{{ if $i }},{{ end }}db{{ $db }}={{ $pattern }}{{ end }}"
+            {{- if eq (toString .Values.checkStreamsConsumers) "false" }}
+            - name: REDIS_EXPORTER_STREAMS_EXCLUDE_CONSUMER_METRICS
+              value: "true"
+            {{- end }}
             {{- end }}
           resources:
             requests:

@@ -2197,7 +2197,7 @@ entries:
     appVersion: "1.0"
     created: "2026-12-24T14:49:43.386519+05:30"
     description: Helm chart deploys redis instance
-    digest: f55d9977feb449c5d3f3f842ae2aa2d34ad0349961c17fde2379316539c55af0
+    digest: 518af79c44648b8aa5c11205f04937ba588f2567e7881b4ebeb1a1de2df8e8d6
     icon: https://storage.googleapis.com/zopdev-test-bucket/zop/files/originals/20241119/a322e6a1-2433-4ff5-b778-6372fc27bedd-cdnlogocomredis2min111.jpg
     maintainers:
     - name: ZopDev
@@ -2316,7 +2316,7 @@ entries:
     appVersion: "1.0"
     created: "2026-12-24T14:49:43.386833+05:30"
     description: Helm chart deploys redis distributed instance
-    digest: 9318dd18120c88ad1e38645570af6244e26f1d54c7abf1d99f748fcd7785538b
+    digest: 9d5069792627397b45f5ea346e737c6a928051938849b02cb4ac3aaa5b83282d
     icon: https://storage.googleapis.com/zopdev-test-bucket/zop/files/originals/20241227/beaa0bf2-efc3-4096-9616-69568624a7d6-redisdistributed.png
     maintainers:
     - name: ZopDev

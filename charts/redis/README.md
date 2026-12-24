@@ -78,6 +78,8 @@ The Redis Helm chart provides a variety of configurable parameters. The table be
 | `diskSize`               | `string`  | Size of the persistent volume claim (PVC) for storing Redis data.                               | `"10Gi"`             |
 | `checkStreams` | `bool` | Export stream and consumer-group metrics (`redis_stream_*`) from the redis exporter. Off by default, because each scrape walks the keyspace. | `false` |
 | `checkStreamsDbs` | `list` | DBs to scan for streams when `checkStreams` is `true`. Each scrape (every 30 s) walks every key in these DBs, on the Redis thread. On a large instance, list only the DBs that hold streams. | `[0..15]` |
+| `checkStreamsPattern` | `string` | Glob of the stream keys to export, for example `orders:*`. A narrower one gives fewer series, not a cheaper scan. | `*` |
+| `checkStreamsConsumers` | `bool` | Export the per-consumer metrics (`redis_stream_group_consumer_*`). Set `false` when consumers are named after pods and never deleted: each rollout then adds series for good. | `true` |
 | `updateStrategy.type`    | `string`  | Update strategy for the deployment. Options: `RollingUpdate` or `Recreate`.                     | `RollingUpdate`      |
 
 You can override these values in a `values.yaml` file or pass them as flags during installation.
@@ -128,6 +130,35 @@ You can customize the persistent volume size and storage class for Redis data by
 diskSize: "50Gi"
 storageClass: "fast-storage"
 ```
+
+### Stream lag on Redis 6.2
+
+Redis 6.2, the version this chart runs, does not report the lag of a consumer group. `redis_stream_group_lag` and `redis_stream_group_entries_read` are then always `0`, with any exporter version. Redis 7.0 and later report them.
+
+On 6.2, use the time lag in seconds. It needs the default entry IDs (`XADD key *`), which start with a time in milliseconds:
+
+```promql
+(
+  redis_stream_last_generated_id
+  - on (namespace, pod, db, stream) group_right ()
+  redis_stream_group_last_delivered_id
+) / 1000
+```
+
+It is 0 when the group has read every entry. A group created from ID `0` that has read nothing shows a very large value.
+
+### Upgrade to 0.0.8
+
+**Save your data before you upgrade, or Redis starts empty.** Versions up to 0.0.7 mounted the volume at `/var/lib/redis`, but Redis writes its data to `/data`, so the data was never on the volume. 0.0.8 mounts the volume at `/data`, and the upgrade restarts the pod.
+
+Copy the data to the volume, then upgrade straight away. Writes after the copy are lost, so stop the writers first:
+
+```bash
+kubectl exec <release>-redis-0 -c redis -- sh -c 'redis-cli save && cp /data/dump.rdb /var/lib/redis/'
+helm upgrade <release> zopdev/redis --version 0.0.8
+```
+
+Later upgrades need no copy.
 
 ### Scaling Redis
 

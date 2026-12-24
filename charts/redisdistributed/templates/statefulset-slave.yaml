@@ -104,7 +104,7 @@ spec:
             - name: REDIS_ADDR
               value: "redis://localhost:6379"
             - name: REDIS_EXPORTER_DEBUG
-              value: "true"
+              value: "false"
             - name: REDIS_EXPORTER_WEB_LISTEN_ADDRESS
               value: ":2121"
             - name: REDIS_EXPORTER_EXCLUDE_LATENCY_HISTOGRAM_METRICS
