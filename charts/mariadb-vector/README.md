@@ -89,7 +89,16 @@ The connection details are published for the application:
 | ConfigMap `<release>-<database>-<name>-mariadb-configmap` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_DIALECT` |
 | Secret `<release>-<database>-<name>-mariadb-database-secret` | `DB_USER`, `DB_PASSWORD` |
 
-Underscores in the database name become dashes in the object names. These are the names the `service` and `cron-job` charts look up under `datastores.mariadb`, so an application deployed with them connects without extra wiring.
+The object names use dashes in place of any underscores in the database name. In the `service` and `cron-job` charts, `datastores.mariadb` therefore needs the **dashed** form (`my-shop` for a database called `my_shop`); `DB_NAME` still holds the real name:
+
+```yaml
+datastores:
+  mariadb:
+    - datastore: <release>
+      database: my-shop
+```
+
+The user is created by a Job that runs again on every upgrade, so if it ever fails, fix the cause and run `helm upgrade`. Removing an entry from `services` leaves its database and user in place, so no data is lost by accident.
 
 ### Root password
 
@@ -106,7 +115,7 @@ kubectl get secret <release>-mariadb-vector-root-secret \
 
 - MariaDB stores and searches embeddings but does not create them. Your application gets them from an embedding model.
 - A table can have one vector index, and the indexed column must be `NOT NULL`.
-- `vector.cacheSize` applies per index. When you raise it or add indexed tables, raise `resources.limits.memory` too.
+- **Size the memory for all indexes together.** `vector.cacheSize` applies to each one and the chart cannot know how many you create. Keep `resources.limits.memory` above *number of indexes × `vector.cacheSize`* + `innodb_buffer_pool_size` (128 MB by default) + about 512 MB. The defaults fit about 5 indexes with full caches.
 
 ---
 
@@ -122,10 +131,11 @@ A `mysqld-exporter` sidecar serves metrics on port `2121`, scraped by the shippe
 helm uninstall [RELEASE_NAME]
 ```
 
-This deletes the root password Secret but **keeps the data volume**. A new install with the same release name generates a new password, which the kept data does not accept, so the pod never becomes ready. To start fresh, delete the volume too:
+This **keeps the data volume and the root password**, so installing again with the same release name in the same namespace picks both up. To start fresh, delete them:
 
 ```bash
 kubectl delete pvc -l app=<release>-mariadb-vector -n <namespace>
+kubectl delete secret <release>-mariadb-vector-root-secret -n <namespace>
 ```
 
 ---

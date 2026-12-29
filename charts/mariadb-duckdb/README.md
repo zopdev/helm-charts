@@ -88,7 +88,16 @@ The connection details are published for the application:
 | ConfigMap `<release>-<database>-<name>-mariadb-configmap` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_DIALECT` |
 | Secret `<release>-<database>-<name>-mariadb-database-secret` | `DB_USER`, `DB_PASSWORD` |
 
-Underscores in the database name become dashes in the object names. These are the names the `service` and `cron-job` charts look up under `datastores.mariadb`, so an application deployed with them connects without extra wiring.
+The object names use dashes in place of any underscores in the database name. In the `service` and `cron-job` charts, `datastores.mariadb` therefore needs the **dashed** form (`my-shop` for a database called `my_shop`); `DB_NAME` still holds the real name:
+
+```yaml
+datastores:
+  mariadb:
+    - datastore: <release>
+      database: my-shop
+```
+
+The user is created by a Job that runs again on every upgrade, so if it ever fails, fix the cause and run `helm upgrade`. Removing an entry from `services` leaves its database and user in place, so no data is lost by accident.
 
 ### Root password
 
@@ -128,10 +137,11 @@ A `mysqld-exporter` sidecar serves metrics on port `2121`, scraped by the shippe
 helm uninstall [RELEASE_NAME]
 ```
 
-This deletes the root password Secret but **keeps the data volume**. A new install with the same release name generates a new password, which the kept data does not accept, so the pod never becomes ready. To start fresh, delete the volume too:
+This **keeps the data volume and the root password**, so installing again with the same release name in the same namespace picks both up. To start fresh, delete them:
 
 ```bash
 kubectl delete pvc -l app=<release>-mariadb-duckdb -n <namespace>
+kubectl delete secret <release>-mariadb-duckdb-root-secret -n <namespace>
 ```
 
 ---

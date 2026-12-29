@@ -61,11 +61,18 @@ Check the [Helm Uninstall Documentation](https://helm.sh/docs/helm/helm_uninstal
 
 ---
 
-`helm uninstall` keeps the data volumes but deletes the passwords. Delete the volumes too before installing again under the same release name:
+`helm uninstall` **keeps the data volumes and the passwords**, so installing again with the same release name in the same namespace picks both up. To start fresh, delete them:
 
 ```bash
 kubectl delete pvc -l app=mariadb,release=[RELEASE_NAME]
+kubectl delete secret [RELEASE_NAME]-mariadb-secrets
 ```
+
+---
+
+## Upgrading from 0.0.6
+
+There is no in-place upgrade from 0.0.6 or earlier. Version 0.0.7 moves from MariaDB 10.3 to 11.8 on a different image, with another user ID and data folder. Export your data (`mariadb-dump`), install 0.0.7 as a new release, and import it there.
 
 ---
 
@@ -106,7 +113,9 @@ Passwords are generated on install, kept across upgrades, and stored in the Secr
 | `slave.resources.limits.memory` | String | Memory limit | `"1Gi"` |
 | `slave.persistence.size` | String | Size of the data volume. Cannot be changed after install | `"10Gi"` |
 
-A new slave first copies all data from the master, so with a large database it takes a while to become ready.
+A new slave first copies all data from the master, and stays out of service until that is done. If it is stopped halfway, it starts the copy over. A copy that takes longer than 2 minutes raises the `MariaDBDown` alert until it finishes.
+
+`replication.enabled` can be changed at any time. The volumes of the slaves are kept when it is turned off, and they catch up when it is turned back on within 10 days.
 
 The master keeps its binary logs for 10 days. A slave that was down for longer cannot catch up and raises the `MariaDBReplicationNotRunning` alert. Delete its volume and pod, and it copies the master again:
 
@@ -123,6 +132,31 @@ kubectl delete pod <release>-slave-0
 |------|-----|
 | `<release>-mariadb` | Master: reads and writes |
 | `<release>-slave` | Slaves: reads only |
+
+---
+
+## Databases and Users
+
+Each entry in `services` creates a database, and a user that can only reach that database. `name` is the release name of the application that connects:
+
+```yaml
+services:
+  - name: orders
+    database: shop
+```
+
+The connection details are published in the ConfigMap `<release>-<database>-<name>-mariadb-configmap` and the Secret `<release>-<database>-<name>-mariadb-database-secret`.
+
+The object names use dashes in place of any underscores in the database name. In the `service` and `cron-job` charts, `datastores.mariadb` therefore needs the **dashed** form (`my-shop` for a database called `my_shop`); `DB_NAME` still holds the real name:
+
+```yaml
+datastores:
+  mariadb:
+    - datastore: <release>
+      database: my-shop
+```
+
+The user is created by a Job that runs again on every upgrade, so if it ever fails, fix the cause and run `helm upgrade`. Removing an entry from `services` leaves its database and user in place, so no data is lost by accident.
 
 ---
 

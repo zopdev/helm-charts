@@ -10,5 +10,5 @@ Root password:
 
 Vector search is ready to use: create a VECTOR(n) column with a VECTOR INDEX.
 
-`helm uninstall` keeps the data volume but deletes the password. Delete the
-volume too before installing again under the same release name.
+`helm uninstall` keeps the data volume and the root password, so installing
+again under the same release name picks them up.

@@ -13,7 +13,7 @@ data:
     # otherwise list as a database.
     ignore_db_dirs=lost+found
     max_allowed_packet=16M
-    {{- if .Values.replication.enabled }}
+    # On even without slaves: writes made while replication is off have to be in
+    # the log, or slaves silently miss them when it is turned back on.
     server_id=1
     log_bin=mariadb-bin
-    {{- end }}

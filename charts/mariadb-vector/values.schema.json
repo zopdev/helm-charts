@@ -7,6 +7,7 @@
       "category": "runtime",
       "type": "string",
       "description": "MariaDB image tag. Vector search needs 11.8 or later",
+      "pattern": "^(11\\.(8|9|[1-9][0-9])|1[2-9]\\.[0-9]+)([.-].*)?$",
       "default": "11.8.10",
       "mutable": true
     },

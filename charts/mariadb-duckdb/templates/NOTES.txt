@@ -11,5 +11,5 @@ Root password:
 Create analytics tables with ENGINE=DuckDB. DuckDB tables do not enforce PRIMARY
 KEY or UNIQUE, so keep tables that rely on uniqueness in InnoDB.
 
-`helm uninstall` keeps the data volume but deletes the password. Delete the
-volume too before installing again under the same release name.
+`helm uninstall` keeps the data volume and the root password, so installing
+again under the same release name picks them up.

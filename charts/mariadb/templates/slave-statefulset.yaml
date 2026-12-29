@@ -74,7 +74,22 @@ spec:
           # the slaves count up from 100 by pod ordinal.
           command: ["/bin/bash", "-c"]
           args:
-            - exec docker-entrypoint.sh mariadbd --server-id=$((100 + ${HOSTNAME##*-}))
+            - |
+              set -e
+              cd /var/lib/mysql
+              # The marker exists from before the first initialisation until
+              # clone-master.sh has copied everything. Finding it here means the
+              # container was stopped in between, by a failed copy, an eviction
+              # or an OOM kill. The image would skip initialisation and serve the
+              # partial copy, so wipe it. The marker itself goes last, on success.
+              if [ -e .clone-in-progress ]; then
+                echo "Removing an incomplete copy of the master"
+                find . -mindepth 1 -maxdepth 1 ! -name lost+found \
+                  ! -name .clone-in-progress -exec rm -rf {} +
+              elif [ ! -d mysql ]; then
+                touch .clone-in-progress
+              fi
+              exec docker-entrypoint.sh mariadbd --server-id=$((100 + ${HOSTNAME##*-}))
           env:
             - name: MARIADB_ROOT_PASSWORD
               valueFrom:
@@ -101,16 +116,18 @@ spec:
               containerPort: 3306
           # healthcheck.sh logs in with its own unprivileged user, created by the
           # image on first start. The startup probe gates the other two and
-          # leaves 2 hours, because the first start copies the master's data.
+          # leaves 10 minutes for initialisation or crash recovery. Startup and
+          # liveness pass while the master is being copied, so a large database
+          # can take as long as it needs; readiness keeps the pod out of service.
           startupProbe:
             exec:
-              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+              command: ["/bin/sh", "-c", "[ -e /var/lib/mysql/.clone-in-progress ] || healthcheck.sh --connect --innodb_initialized"]
             periodSeconds: 5
             timeoutSeconds: 5
-            failureThreshold: 1440
+            failureThreshold: 120
           livenessProbe:
             exec:
-              command: ["healthcheck.sh", "--connect"]
+              command: ["/bin/sh", "-c", "[ -e /var/lib/mysql/.clone-in-progress ] || healthcheck.sh --connect"]
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 6
@@ -142,6 +159,10 @@ spec:
 
         - name: mariadb-exporter
           image: prom/mysqld-exporter:v0.21.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: metrics-port
               containerPort: 2121

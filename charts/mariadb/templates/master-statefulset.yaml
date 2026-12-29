@@ -85,7 +85,8 @@ spec:
             # Update the system tables when `version` moves to a newer release.
             - name: MARIADB_AUTO_UPGRADE
               value: "1"
-            {{- if .Values.replication.enabled }}
+            # The image creates this user only when it initialises the volume, so
+            # it has to exist from the start for replication to be enabled later.
             - name: MARIADB_REPLICATION_USER
               value: "replicator"
             - name: MARIADB_REPLICATION_PASSWORD
@@ -93,7 +94,6 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-mariadb-secrets"
                   key: mariadb-replication-password
-            {{- end }}
             {{- if .Values.master.extraEnvVars }}
             {{- tpl (toYaml .Values.master.extraEnvVars) $ | nindent 12 }}
             {{- end }}
@@ -138,6 +138,10 @@ spec:
 
         - name: mariadb-exporter
           image: prom/mysqld-exporter:v0.21.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 2121
               name: metrics-port

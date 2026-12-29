@@ -40,11 +40,9 @@ data:
       create_healthcheck_users | docker_process_sql
     }
     if ! clone_master; then
-      # Leave nothing behind, so the restarted container initialises again
-      # instead of running with half a copy. Stop the server first, or it writes
-      # files back while shutting down.
-      docker_temp_server_stop
-      find "$DATADIR" -mindepth 1 -delete
+      # The marker stays, so the restarted container wipes the volume and
+      # starts over (see the StatefulSet's command).
       mysql_error "Could not copy the master's data"
     fi
+    rm "$DATADIR/.clone-in-progress"
 {{- end }}

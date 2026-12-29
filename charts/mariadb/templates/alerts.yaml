@@ -13,8 +13,8 @@ spec:
     - name: {{ .Release.Namespace }}.{{ .Release.Name }}-mariadb.rules
       rules:
         - alert: MariaDBDown
-          expr: mysql_up{namespace="{{ .Release.Namespace }}", service=~"{{ include "mariadb.fullname" . }}|{{ include "slave.fullname" . }}"} == 0
-          for: 0m
+          expr: mysql_up{namespace="{{ .Release.Namespace }}", service=~"{{ include "mariadb.fullname" . }}|{{ include "slave.fullname" . }}"} == 0 or up{namespace="{{ .Release.Namespace }}", service=~"{{ include "mariadb.fullname" . }}|{{ include "slave.fullname" . }}"} == 0
+          for: 2m
           labels:
             severity: critical
             servicealert: "true"

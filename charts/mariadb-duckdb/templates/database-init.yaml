@@ -36,9 +36,10 @@ data:
   DB_USER: {{ $username | b64enc }}
   DB_PASSWORD: {{ $password | b64enc }}
 ---
-{{- /* A Job's pod template is immutable, so its name carries a hash of what
-       shapes it: a change creates a new Job instead of failing the upgrade. */}}
-{{- $sig := printf "%s|%s|%s|%s" $.Chart.Version $.Values.version $username $service.database | sha256sum | trunc 8 }}
+{{- /* The revision in the hash gives every upgrade a new Job. A Job's pod
+       template is immutable, and one that failed is never retried; the SQL is
+       safe to repeat, so running it again also repairs a missing user. */}}
+{{- $sig := printf "%d|%s|%s" $.Release.Revision $username $service.database | sha256sum | trunc 8 }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -103,7 +104,7 @@ spec:
               # In a GRANT, _ in a database name is a wildcard unless escaped.
               mariadb -h {{ $host }} -uroot <<SQL
               CREATE DATABASE IF NOT EXISTS \`{{ $service.database }}\`;
-              CREATE USER IF NOT EXISTS '${DB_USER}'@'%';
+              CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
               ALTER USER '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
               GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX,
                 REFERENCES ON \`{{ $service.database | replace "_" "\\\\_" }}\`.* TO '${DB_USER}'@'%';
