@@ -1,0 +1,13 @@
+apiVersion: v2
+# Keep in step with values.yaml `version` (the deployed image tag). appVersion is
+# what shows on helm.zop.dev and in `helm list`.
+appVersion: "11.8.10"
+description: MariaDB with the DuckDB engine for fast analytics next to your app data
+name: mariadb-duckdb
+version: 0.0.1
+icon: "https://storage.googleapis.com/zopdev-test-bucket/zop/files/originals/20241210/f80d4fa9-22ff-4ea8-9558-abb1ab3dc4f3-mariadb.png"
+maintainers:
+  - name: ZopDev
+    url: zop.dev
+annotations:
+  type: datasource
