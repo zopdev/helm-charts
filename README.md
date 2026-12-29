@@ -107,6 +107,8 @@ Below is a list of available charts along with their links:
 | **MySQL**            | [helm.zop.dev/mysql](https://helm.zop.dev/src/readme.html?id=mysql)                       | ✅           |
 | **PostgreSQL**       | [helm.zop.dev/postgres](https://helm.zop.dev/src/readme.html?id=postgres)                 | ✅           |
 | **MariaDB**          | [helm.zop.dev/mariadb](https://helm.zop.dev/src/readme.html?id=mariadb)                   | ✅           |
+| **MariaDB DuckDB**   | [helm.zop.dev/mariadb-duckdb](https://helm.zop.dev/src/readme.html?id=mariadb-duckdb)     | ✅           |
+| **MariaDB Vector**   | [helm.zop.dev/mariadb-vector](https://helm.zop.dev/src/readme.html?id=mariadb-vector)     | ✅           |
 | **Redis**            | [helm.zop.dev/redis](https://helm.zop.dev/src/readme.html?id=redis)                       | ✅           |
 | **SurrealDB**        | [helm.zop.dev/surrealdb](https://helm.zop.dev/src/readme.html?id=surrealdb)               |             |
 | **Dgraph**           | [helm.zop.dev/dgraph](https://helm.zop.dev/src/readme.html?id=dgraph)                     |             |
