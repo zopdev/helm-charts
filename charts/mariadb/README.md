@@ -115,6 +115,13 @@ Passwords are generated on install, kept across upgrades, and stored in the Secr
 
 A new slave first copies all data from the master, and stays out of service until that is done. If it is stopped halfway, it starts the copy over. A copy that takes longer than 2 minutes raises the `MariaDBDown` alert until it finishes.
 
+A copy that hangs, for example because the connection to the master was lost, is not restarted automatically. If the used space on the slave stops growing for a long time, delete the pod to start the copy again:
+
+```bash
+kubectl exec <release>-slave-0 -c mariadb -- du -sh /var/lib/mysql
+kubectl delete pod <release>-slave-0
+```
+
 `replication.enabled` can be changed at any time. The volumes of the slaves are kept when it is turned off, and they catch up when it is turned back on within 10 days.
 
 The master keeps its binary logs for 10 days. A slave that was down for longer cannot catch up and raises the `MariaDBReplicationNotRunning` alert. Delete its volume and pod, and it copies the master again:

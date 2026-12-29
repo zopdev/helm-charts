@@ -1,9 +1,9 @@
 # This chart runs a single MariaDB node (replicas: 1) — no replication or HA.
 
 # MariaDB image tag (ghcr.io/mariadb/duckdb:<version>). This is the official
-# MariaDB image plus the DuckDB plugin. Use 11.8.10 or later: earlier 11.8 tags
-# carry pre-release builds of the plugin. Keep in step with appVersion in
-# Chart.yaml.
+# MariaDB image plus the DuckDB plugin. Use 11.8.10, 12.3.4, 13.1.2 or
+# later: earlier tags carry pre-release builds of the plugin. Keep in step with
+# appVersion in Chart.yaml.
 version: "11.8.10"
 
 # Size of the persistent volume claim (PVC) backing /var/lib/mysql.

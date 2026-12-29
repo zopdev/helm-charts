@@ -6,8 +6,8 @@
     "version": {
       "category": "runtime",
       "type": "string",
-      "description": "MariaDB image tag (ghcr.io/mariadb/duckdb:<version>). Use 11.8.10 or later",
-      "pattern": "^(11\\.(8|9|[1-9][0-9])|1[2-9]\\.[0-9]+)([.-].*)?$",
+      "description": "MariaDB image tag (ghcr.io/mariadb/duckdb:<version>). Needs a release with the stable plugin: 11.8.10, 12.3.4, 13.1.2 or later",
+      "pattern": "^(11\\.8(\\.[1-9][0-9]+)?|12\\.3(\\.([4-9]|[1-9][0-9]+))?|13\\.1(\\.([2-9]|[1-9][0-9]+))?|13\\.([2-9]|[1-9][0-9]+)(\\.[0-9]+)?|1[4-9]\\.[0-9]+(\\.[0-9]+)?)(-.*)?$",
       "default": "11.8.10",
       "mutable": true
     },

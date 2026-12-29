@@ -29,7 +29,7 @@ helm install [RELEASE_NAME] zopdev/mariadb-duckdb
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `version` | Image tag (`ghcr.io/mariadb/duckdb:<version>`). Use 11.8.10 or later | `11.8.10` |
+| `version` | Image tag (`ghcr.io/mariadb/duckdb:<version>`). Use 11.8.10, 12.3.4, 13.1.2 or later | `11.8.10` |
 | `diskSize` | Size of the PVC backing `/var/lib/mysql`. Cannot be changed after install | `10Gi` |
 | `resources.requests.cpu` | CPU request | `500m` |
 | `resources.requests.memory` | Memory request | `512Mi` |
@@ -116,7 +116,7 @@ kubectl get secret <release>-mariadb-duckdb-root-secret \
 - **Use InnoDB for everyday app data.** DuckDB tables are for large scans, not for many small reads and writes.
 - **Some SQL differs.** A query that touches a DuckDB table runs in DuckDB, which lacks some MariaDB functions (`SHA2`, `GROUP_CONCAT` and `DATE_FORMAT`, for example) and is stricter about `GROUP BY` and types.
 - **Test your backups.** The MariaDB docs do not say whether `mariadb-backup` includes DuckDB tables.
-- **The engine is new.** MariaDB calls it stable from 2.0.1 (December 2026), the version in the `11.8.10` image. Earlier `11.8` tags carry pre-release builds.
+- **The engine is new.** MariaDB calls it stable from 2.0.1 (December 2026), the version in the `11.8.10` image. The chart rejects earlier tags, which carry pre-release builds.
 
 ### Settings the chart changes
 
