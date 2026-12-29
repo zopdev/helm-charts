@@ -45,7 +45,7 @@ Return the proper MariaDB image name
 */}}
 {{- define "mariadb.image" -}}
 {{- $tag := .Values.version | toString -}}
-{{- printf "docker.io/bitnami/mariadb:%s" $tag -}}
+{{- printf "docker.io/library/mariadb:%s" $tag -}}
 {{- end -}}
 
 {{/*
