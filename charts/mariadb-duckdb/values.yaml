@@ -2,8 +2,9 @@
 
 # MariaDB image tag (ghcr.io/mariadb/duckdb:<version>). This is the official
 # MariaDB image plus the DuckDB plugin. Use 11.8.10, 12.3.4, 13.1.2 or
-# later: earlier tags carry pre-release builds of the plugin. Keep in step with
-# appVersion in Chart.yaml.
+# later: earlier tags carry pre-release builds of the plugin. Give the full
+# version: a moving tag such as 11.8 can be an old image cached on the node. Keep
+# in step with appVersion in Chart.yaml.
 version: "11.8.10"
 
 # Size of the persistent volume claim (PVC) backing /var/lib/mysql.
