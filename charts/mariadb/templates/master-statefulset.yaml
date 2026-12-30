@@ -20,6 +20,10 @@ spec:
     type: RollingUpdate
   template:
     metadata:
+      annotations:
+        # subPath mounts never receive live ConfigMap updates, so a config change
+        # has to roll the pod.
+        checksum/config: {{ include (print $.Template.BasePath "/master-configmap.yaml") . | sha256sum }}
       labels:
         app: {{ template "mariadb.name" . }}
         chart: {{ template "mariadb.chart" . }}
@@ -34,9 +38,14 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      # Room for a clean shutdown, so the next start needs no crash recovery.
+      terminationGracePeriodSeconds: 120
       securityContext:
-        fsGroup: 1001
-        runAsUser: 1001
+        # 999 is the image's own mysql user; fsGroup makes the volume writable.
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       {{- if .Values.affinity }}
       affinity:
         {{- toYaml .Values.affinity | nindent 8 }}
@@ -56,19 +65,28 @@ spec:
         - name: "mariadb"
           image: {{ template "mariadb.image" . }}
           imagePullPolicy: "IfNotPresent"
-          env:
-            {{- if .Values.master.extraFlags }}
-            - name: MARIADB_EXTRA_FLAGS
-              value: "{{ .Values.master.extraFlags }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          {{- with .Values.master.extraFlags }}
+          args:
+            - mariadbd
+            {{- range splitList " " . }}
+            - {{ . | quote }}
             {{- end }}
+          {{- end }}
+          env:
             - name: MARIADB_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-mariadb-secrets"
                   key: mariadb-root-password
-            {{- if .Values.replication.enabled }}
-            - name: MARIADB_REPLICATION_MODE
-              value: "master"
+            # Update the system tables when `version` moves to a newer release.
+            - name: MARIADB_AUTO_UPGRADE
+              value: "1"
+            # The image creates this user only when it initialises the volume, so
+            # it has to exist from the start for replication to be enabled later.
             - name: MARIADB_REPLICATION_USER
               value: "replicator"
             - name: MARIADB_REPLICATION_PASSWORD
@@ -76,45 +94,32 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-mariadb-secrets"
                   key: mariadb-replication-password
-            {{- end }}
             {{- if .Values.master.extraEnvVars }}
             {{- tpl (toYaml .Values.master.extraEnvVars) $ | nindent 12 }}
             {{- end }}
           ports:
             - name: mysql
               containerPort: 3306
+          # healthcheck.sh logs in with its own unprivileged user, created by the
+          # image on first start. The startup probe gates the other two and
+          # leaves 10 minutes for initialisation or crash recovery.
+          startupProbe:
+            exec:
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
           livenessProbe:
             exec:
-              command:
-                - sh
-                - -c
-                - |
-                  password_aux="${MARIADB_ROOT_PASSWORD:-}"
-                  if [ -f "${MARIADB_ROOT_PASSWORD_FILE:-}" ]; then
-                      password_aux=$(cat $MARIADB_ROOT_PASSWORD_FILE)
-                  fi
-                  mysqladmin status -uroot -p$password_aux
-            initialDelaySeconds: 120
+              command: ["healthcheck.sh", "--connect"]
             periodSeconds: 10
-            timeoutSeconds: 1
-            successThreshold: 1
-            failureThreshold: 3
+            timeoutSeconds: 5
+            failureThreshold: 6
           readinessProbe:
             exec:
-              command:
-                - sh
-                - -c
-                - |
-                  password_aux="${MARIADB_ROOT_PASSWORD:-}"
-                  if [ -f "${MARIADB_ROOT_PASSWORD_FILE:-}" ]; then
-                      password_aux=$(cat $MARIADB_ROOT_PASSWORD_FILE)
-                  fi
-                  mysqladmin status -uroot -p$password_aux
-            initialDelaySeconds: 30
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
             periodSeconds: 10
-            timeoutSeconds: 1
-            successThreshold: 1
-            failureThreshold: 3
+            timeoutSeconds: 5
           resources:
             requests:
               memory: {{ .Values.master.resources.requests.memory }}
@@ -124,13 +129,19 @@ spec:
               cpu: {{ .Values.master.resources.limits.cpu }}
           volumeMounts:
             - name: data
-              mountPath: /data/mariadb
+              mountPath: /var/lib/mysql
+            # mariadb.conf.d is read last and in name order, so the zz- prefix
+            # makes this win over the configuration shipped in the image.
             - name: config
-              mountPath: /opt/bitnami/mariadb/conf/my.cnf
+              mountPath: /etc/mysql/mariadb.conf.d/zz-chart.cnf
               subPath: my.cnf
 
         - name: mariadb-exporter
-          image: prom/mysqld-exporter:v0.15.1
+          image: prom/mysqld-exporter:v0.21.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 2121
               name: metrics-port
@@ -143,7 +154,6 @@ spec:
           args:
             - "--mysqld.username=root"
             - "--web.listen-address=:2121"
-            - "--log.level=debug"
           resources:
             requests:
               memory: "128Mi"

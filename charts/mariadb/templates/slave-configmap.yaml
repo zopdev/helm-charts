@@ -7,29 +7,42 @@ metadata:
   labels:
     app.kubernetes.io/component: slave
 data:
-  my.cnf: |-
-    [mysqld]
+  my.cnf: |
+    [mariadbd]
     skip-name-resolve
-    explicit_defaults_for_timestamp
-    basedir=/opt/bitnami/mariadb
-    port=3306
-    socket=/opt/bitnami/mariadb/tmp/mysql.sock
-    tmpdir=/opt/bitnami/mariadb/tmp
+    # Freshly formatted volumes contain lost+found, which MariaDB would
+    # otherwise list as a database.
+    ignore_db_dirs=lost+found
     max_allowed_packet=16M
-    bind-address=0.0.0.0
-    pid-file=/opt/bitnami/mariadb/tmp/mysqld.pid
-    log-error=/opt/bitnami/mariadb/logs/mysqld.log
-    character-set-server=UTF8
-    collation-server=utf8_general_ci
-
-    [client]
-    port=3306
-    socket=/opt/bitnami/mariadb/tmp/mysql.sock
-    default-character-set=UTF8
-
-    [manager]
-    port=3306
-    socket=/opt/bitnami/mariadb/tmp/mysql.sock
-    pid-file=/opt/bitnami/mariadb/tmp/mysqld.pid
-
-{{- end}}
+    # server_id is set per pod in the StatefulSet.
+    relay_log=mariadb-relay-bin
+    read_only=ON
+  # Run by the image once, while it initialises an empty volume. Replication on
+  # its own only replays the master's binary logs, and those are purged after 10
+  # days: a slave added later would come up empty, yet ready to serve reads. So
+  # copy the master first, then replicate from the position of that copy.
+  clone-master.sh: |
+    # Called from an `if`, where bash ignores `set -e`, so every step has to
+    # report its own failure. The image already sets pipefail.
+    clone_master() {
+      until MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -h "$MARIADB_MASTER_HOST" -uroot -e 'SELECT 1' >/dev/null; do
+        mysql_note "Waiting for master $MARIADB_MASTER_HOST"
+        sleep 3
+      done
+      mysql_note "Copying data from master $MARIADB_MASTER_HOST"
+      MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -h "$MARIADB_MASTER_HOST" -uroot \
+        --all-databases --ignore-database=mysql --ignore-database=sys \
+        --system=users --insert-ignore --single-transaction --quick \
+        --routines --events --triggers --master-data=1 --gtid \
+        | docker_process_sql || return 1
+      # The copied grants carry the master's password for the health check user.
+      # Give this server its own again, or its probes can never log in.
+      create_healthcheck_users | docker_process_sql
+    }
+    if ! clone_master; then
+      # The marker stays, so the restarted container wipes the volume and
+      # starts over (see the StatefulSet's command).
+      mysql_error "Could not copy the master's data"
+    fi
+    rm "$DATADIR/.clone-in-progress"
+{{- end }}

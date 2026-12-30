@@ -6,29 +6,14 @@ metadata:
   labels:
     app.kubernetes.io/component: master
 data:
-  my.cnf: |-
-    [mysqld]
+  my.cnf: |
+    [mariadbd]
     skip-name-resolve
-    explicit_defaults_for_timestamp
-    basedir=/opt/bitnami/mariadb
-    plugin_dir=/opt/bitnami/mariadb/plugin
-    port=3306
-    socket=/opt/bitnami/mariadb/tmp/mysql.sock
-    tmpdir=/opt/bitnami/mariadb/tmp
+    # Freshly formatted volumes contain lost+found, which MariaDB would
+    # otherwise list as a database.
+    ignore_db_dirs=lost+found
     max_allowed_packet=16M
-    bind-address=0.0.0.0
-    pid-file=/opt/bitnami/mariadb/tmp/mysqld.pid
-    log-error=/opt/bitnami/mariadb/logs/mysqld.log
-    character-set-server=UTF8
-    collation-server=utf8_general_ci
-
-    [client]
-    port=3306
-    socket=/opt/bitnami/mariadb/tmp/mysql.sock
-    default-character-set=UTF8
-    plugin_dir=/opt/bitnami/mariadb/plugin
-
-    [manager]
-    port=3306
-    socket=/opt/bitnami/mariadb/tmp/mysql.sock
-    pid-file=/opt/bitnami/mariadb/tmp/mysqld.pid
+    # On even without slaves: writes made while replication is off have to be in
+    # the log, or slaves silently miss them when it is turned back on.
+    server_id=1
+    log_bin=mariadb-bin

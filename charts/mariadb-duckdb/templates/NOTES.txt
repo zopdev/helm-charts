@@ -1,0 +1,15 @@
+{{ .Chart.Name }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+  Host : {{ include "mariadb-duckdb.fullname" . }}.{{ .Release.Namespace }}.svc
+  Port : 3306
+
+Root password:
+
+  kubectl get secret {{ include "mariadb-duckdb.secretName" . }} -n {{ .Release.Namespace }} \
+    -o jsonpath='{.data.mariadb-root-password}' | base64 --decode
+
+Create analytics tables with ENGINE=DuckDB. DuckDB tables do not enforce PRIMARY
+KEY or UNIQUE, so keep tables that rely on uniqueness in InnoDB.
+
+`helm uninstall` keeps the data volume and the root password, so installing
+again under the same release name picks them up.

@@ -8,7 +8,8 @@
       "category": "runtime",
       "type": "string",
       "description": "MariaDB version to deploy",
-      "default": "10.3.22-debian-10-r27",
+      "pattern": "^(11\\.(8|9|[1-9][0-9])|1[2-9]\\.[0-9]+)([.-].*)?$",
+      "default": "11.8.10",
       "mutable": true
     },
     "replication": {
@@ -163,6 +164,29 @@
             }
           }
         }
+      }
+    },
+
+    "services": {
+      "category": "runtime",
+      "type": "array",
+      "description": "Databases and users to create, one per connecting application",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "database": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$"
+          }
+        },
+        "required": [
+          "name",
+          "database"
+        ]
       }
     },
 

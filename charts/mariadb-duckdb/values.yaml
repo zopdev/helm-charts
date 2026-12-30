@@ -1,0 +1,54 @@
+# This chart runs a single MariaDB node (replicas: 1) — no replication or HA.
+
+# MariaDB image tag (ghcr.io/mariadb/duckdb:<version>). This is the official
+# MariaDB image plus the DuckDB plugin. Use 11.8.10, 12.3.4, 13.1.2 or
+# later: earlier tags carry pre-release builds of the plugin. Give the full
+# version: a moving tag such as 11.8 can be an old image cached on the node. Keep
+# in step with appVersion in Chart.yaml.
+version: "11.8.10"
+
+# Size of the persistent volume claim (PVC) backing /var/lib/mysql.
+diskSize: "10Gi"
+
+# Resource configuration
+resources:
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+  limits:
+    cpu: "2000m"
+    memory: "2Gi"
+
+duckdb:
+  # Memory DuckDB may use for queries (duckdb_memory_limit). Larger queries spill
+  # to the data volume. Must be lower than resources.limits.memory, which also
+  # has to hold MariaDB itself. Left to itself DuckDB sizes this from the node's
+  # memory, not the container's, and the pod can be OOM-killed.
+  memoryLimit: "1Gi"
+
+# Extra MariaDB configuration in my.cnf format. Loaded last, so it overrides the
+# settings above. Leave empty to run with the defaults.
+#   Example:
+#     [mariadbd]
+#     innodb_buffer_pool_size=1G
+customConfig: ""
+
+# Databases and users to provision. Each entry creates a database, a user with
+# read/write access to it, and a connection ConfigMap + Secret the application
+# can mount. `name` is the release name of the application that connects.
+services: []
+#  - name: orders
+#    database: analytics
+
+# Pod scheduling. All three are optional and render nothing when left empty. Use
+# them to pin the workload to a dedicated (optionally tainted) node pool.
+nodeSelector: {}
+#  workload: stateful
+
+tolerations: []
+#  - key: workload
+#    operator: Equal
+#    value: stateful
+#    effect: NoSchedule
+
+affinity: {}

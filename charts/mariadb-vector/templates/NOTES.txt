@@ -1,0 +1,14 @@
+{{ .Chart.Name }} is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+  Host : {{ include "mariadb-vector.fullname" . }}.{{ .Release.Namespace }}.svc
+  Port : 3306
+
+Root password:
+
+  kubectl get secret {{ include "mariadb-vector.secretName" . }} -n {{ .Release.Namespace }} \
+    -o jsonpath='{.data.mariadb-root-password}' | base64 --decode
+
+Vector search is ready to use: create a VECTOR(n) column with a VECTOR INDEX.
+
+`helm uninstall` keeps the data volume and the root password, so installing
+again under the same release name picks them up.

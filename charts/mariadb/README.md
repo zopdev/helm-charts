@@ -61,65 +61,116 @@ Check the [Helm Uninstall Documentation](https://helm.sh/docs/helm/helm_uninstal
 
 ---
 
+`helm uninstall` **keeps the data volumes and the passwords**, so installing again with the same release name in the same namespace picks both up. To start fresh, delete them:
+
+```bash
+kubectl delete pvc -l app=mariadb,release=[RELEASE_NAME]
+kubectl delete secret [RELEASE_NAME]-mariadb-secrets
+```
+
+---
+
+## Upgrading from 0.0.6
+
+There is no in-place upgrade from 0.0.6 or earlier. Version 0.0.7 moves from MariaDB 10.3 to 11.8 on a different image, with another user ID and data folder. Export your data (`mariadb-dump`), install 0.0.7 as a new release, and import it there.
+
+---
+
 ## Configuration
 
-The table below outlines the essential global configuration options. For specific master and slave configurations, refer to their respective sections below.
-
 ### Global Configuration
-| Input                         | Type    | Description                                | Default                    |
-|-------------------------------|---------|--------------------------------------------|----------------------------|
-| `image.registry`              | String  | Docker registry for the MariaDB image.     | `docker.io`               |
-| `image.repository`            | String  | Repository for the MariaDB image.          | `bitnami/mariadb`         |
-| `image.tag`                   | String  | MariaDB image tag.                         | `10.3.22-debian-10-r27`   |
-| `image.pullPolicy`            | String  | Image pull policy.                         | `IfNotPresent`            |
-| `rootUser.password`           | String  | Root password for MariaDB.                 | `"root"`                  |
-| `replication.enabled`         | Bool    | Enable master-slave replication.           | `true`                    |
-| `replication.user`            | String  | Username for replication.                  | `replicator`              |
-| `replication.password`        | String  | Password for the replication user.         | `"root"`                  |
+
+| Input | Type | Description | Default |
+|-------|------|-------------|---------|
+| `version` | String | MariaDB image tag (`docker.io/library/mariadb:<version>`) | `"11.8.10"` |
+| `replication.enabled` | Bool | Run slaves that copy the master | `true` |
+| `services` | List | Databases and users to create, as `name` and `database` | `[]` |
+
+Passwords are generated on install, kept across upgrades, and stored in the Secret `<release>-mariadb-secrets`.
 
 ---
 
 ### Master Configuration
 
-| Input                              | Type    | Description                                    | Default          |
-|------------------------------------|---------|------------------------------------------------|------------------|
-| `master.resources.requests.cpu`    | String  | CPU request for the MariaDB master.            | `"500m"`         |
-| `master.resources.requests.memory` | String  | Memory request for the MariaDB master.         | `"256Mi"`        |
-| `master.resources.limits.cpu`      | String  | CPU limit for the MariaDB master.              | `"1500m"`        |
-| `master.resources.limits.memory`   | String  | Memory limit for the MariaDB master.           | `"1Gi"`          |
-| `master.persistence.size`          | String  | Persistent storage size for the master.        | `"10Gi"`         |
-| `master.livenessProbe.enabled`     | Bool    | Enable liveness probe for the master.          | `true`           |
-| `master.livenessProbe.initialDelaySeconds`| Int| Initial delay for the master liveness probe.   | `120`            |
-| `master.readinessProbe.enabled`    | Bool    | Enable readiness probe for the master.         | `true`           |
-| `master.readinessProbe.initialDelaySeconds`| Int| Initial delay for the master readiness probe.  | `30`             |
-| `master.service.type`              | String  | Service type for the master pod.               | `ClusterIP`      |
-| `master.service.port`              | Int     | Port exposed by the master service.            | `3306`           |
+| Input | Type | Description | Default |
+|-------|------|-------------|---------|
+| `master.resources.requests.cpu` | String | CPU request | `"500m"` |
+| `master.resources.requests.memory` | String | Memory request | `"256M"` |
+| `master.resources.limits.cpu` | String | CPU limit | `"1500m"` |
+| `master.resources.limits.memory` | String | Memory limit | `"1Gi"` |
+| `master.persistence.size` | String | Size of the data volume. Cannot be changed after install | `"10Gi"` |
 
 ---
 
 ### Slave Configuration
 
-| Input                              | Type    | Description                                    | Default          |
-|------------------------------------|---------|------------------------------------------------|------------------|
-| `slave.replicas`                   | Int     | Number of MariaDB slave replicas.             | `1`              |
-| `slave.resources.requests.cpu`     | String  | CPU request for MariaDB slave pods.           | `"500m"`         |
-| `slave.resources.requests.memory`  | String  | Memory request for MariaDB slave pods.        | `"256Mi"`        |
-| `slave.resources.limits.cpu`       | String  | CPU limit for MariaDB slave pods.             | `"1500m"`        |
-| `slave.resources.limits.memory`    | String  | Memory limit for MariaDB slave pods.          | `"1Gi"`          |
-| `slave.persistence.size`           | String  | Persistent storage size for slaves.           | `"10Gi"`         |
-| `slave.livenessProbe.enabled`      | Bool    | Enable liveness probe for the slave pods.      | `true`           |
-| `slave.livenessProbe.initialDelaySeconds`| Int | Initial delay for slave liveness probe.        | `120`            |
-| `slave.readinessProbe.enabled`     | Bool    | Enable readiness probe for the slave pods.     | `true`           |
-| `slave.readinessProbe.initialDelaySeconds`| Int| Initial delay for slave readiness probe.       | `30`             |
-| `slave.service.type`               | String  | Service type for slave pods.                  | `ClusterIP`      |
-| `slave.service.port`               | Int     | Port exposed by the slave service.            | `3306`           |
+| Input | Type | Description | Default |
+|-------|------|-------------|---------|
+| `slave.replicas` | Int | Number of slaves | `1` |
+| `slave.resources.requests.cpu` | String | CPU request | `"500m"` |
+| `slave.resources.requests.memory` | String | Memory request | `"256M"` |
+| `slave.resources.limits.cpu` | String | CPU limit | `"1500m"` |
+| `slave.resources.limits.memory` | String | Memory limit | `"1Gi"` |
+| `slave.persistence.size` | String | Size of the data volume. Cannot be changed after install | `"10Gi"` |
+
+A new slave first copies all data from the master, and stays out of service until that is done. If it is stopped halfway, it starts the copy over. A copy that takes longer than 2 minutes raises the `MariaDBDown` alert until it finishes.
+
+A copy that hangs, for example because the connection to the master was lost, is not restarted automatically. If the used space on the slave stops growing for a long time, delete the pod to start the copy again:
+
+```bash
+kubectl exec <release>-slave-0 -c mariadb -- du -sh /var/lib/mysql
+kubectl delete pod <release>-slave-0
+```
+
+`replication.enabled` can be changed at any time. The volumes of the slaves are kept when it is turned off, and they catch up when it is turned back on within 10 days.
+
+The master keeps its binary logs for 10 days. A slave that was down for longer cannot catch up and raises the `MariaDBReplicationNotRunning` alert. Delete its volume and pod, and it copies the master again:
+
+```bash
+kubectl delete pvc data-<release>-slave-0 --wait=false
+kubectl delete pod <release>-slave-0
+```
+
+---
+
+### Services (Hostnames)
+
+| Host | Use |
+|------|-----|
+| `<release>-mariadb` | Master: reads and writes |
+| `<release>-slave` | Slaves: reads only |
+
+---
+
+## Databases and Users
+
+Each entry in `services` creates a database, and a user that can only reach that database. `name` is the release name of the application that connects:
+
+```yaml
+services:
+  - name: orders
+    database: shop
+```
+
+The connection details are published in the ConfigMap `<release>-<database>-<name>-mariadb-configmap` and the Secret `<release>-<database>-<name>-mariadb-database-secret`.
+
+The object names use dashes in place of any underscores in the database name. In the `service` and `cron-job` charts, `datastores.mariadb` therefore needs the **dashed** form (`my-shop` for a database called `my_shop`); `DB_NAME` still holds the real name:
+
+```yaml
+datastores:
+  mariadb:
+    - datastore: <release>
+      database: my-shop
+```
+
+The user is created by a Job that runs again on every upgrade, so if it ever fails, fix the cause and run `helm upgrade`. Removing an entry from `services` leaves its database and user in place, so no data is lost by accident.
 
 ---
 
 ## Example `values.yaml`
 
 ```yaml
-version: 10.3.22-debian-10-r27
+version: "11.8.10"
 
 replication:
   enabled: true
@@ -155,9 +206,9 @@ slave:
 ## Features
 - Deploy MariaDB master-slave architecture on Kubernetes.
 - Configurable master and slave resources and persistence.
-- Probes for liveness and readiness checks for health monitoring.
-- Master-slave replication with customizable credentials and scaling.
-- Customizable service types and ports for networking flexibility.
+- Health probes, metrics and alerts.
+- Creates a database and user for each connecting application.
+- [Vector search](https://mariadb.org/innovation-development/mariadb-vector/) is part of MariaDB 11.8. The `mariadb-vector` chart has it tuned, without replication.
 
 ---
 

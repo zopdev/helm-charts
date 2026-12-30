@@ -21,6 +21,10 @@ spec:
     type: RollingUpdate
   template:
     metadata:
+      annotations:
+        # subPath mounts never receive live ConfigMap updates, so a config change
+        # has to roll the pod.
+        checksum/config: {{ include (print $.Template.BasePath "/slave-configmap.yaml") . | sha256sum }}
       labels:
         app: {{ template "mariadb.name" . }}
         chart: {{ template "mariadb.chart" . }}
@@ -35,9 +39,14 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      # Room for a clean shutdown, so the next start needs no crash recovery.
+      terminationGracePeriodSeconds: 120
       securityContext:
-        fsGroup: 1001
-        runAsUser: 1001
+        # 999 is the image's own mysql user; fsGroup makes the volume writable.
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       {{- if .Values.affinity }}
       affinity:
         {{- toYaml .Values.affinity | nindent 8 }}
@@ -57,20 +66,41 @@ spec:
         - name: "mariadb"
           image: {{ template "mariadb.image" . }}
           imagePullPolicy: "IfNotPresent"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # Every server in a replication setup needs its own id: the master is 1,
+          # the slaves count up from 100 by pod ordinal.
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              cd /var/lib/mysql
+              # The marker exists from before the first initialisation until
+              # clone-master.sh has copied everything. Finding it here means the
+              # container was stopped in between, by a failed copy, an eviction
+              # or an OOM kill. The image would skip initialisation and serve the
+              # partial copy, so wipe it. The marker itself goes last, on success.
+              if [ -e .clone-in-progress ]; then
+                echo "Removing an incomplete copy of the master"
+                find . -mindepth 1 -maxdepth 1 ! -name lost+found \
+                  ! -name .clone-in-progress -exec rm -rf {} +
+              elif [ ! -d mysql ]; then
+                touch .clone-in-progress
+              fi
+              exec docker-entrypoint.sh mariadbd --server-id=$((100 + ${HOSTNAME##*-}))
           env:
-            - name: MARIADB_REPLICATION_MODE
-              value: "slave"
-            - name: MARIADB_MASTER_HOST
-              value: {{ template "mariadb.fullname" . }}
-            - name: MARIADB_MASTER_PORT_NUMBER
-              value: "3306"
-            - name: MARIADB_MASTER_ROOT_USER
-              value: "root"
-            - name: MARIADB_MASTER_ROOT_PASSWORD
+            - name: MARIADB_ROOT_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-mariadb-secrets"
                   key: mariadb-root-password
+            # Update the system tables when `version` moves to a newer release.
+            - name: MARIADB_AUTO_UPGRADE
+              value: "1"
+            - name: MARIADB_MASTER_HOST
+              value: {{ template "mariadb.fullname" . }}
             - name: MARIADB_REPLICATION_USER
               value: "replicator"
             - name: MARIADB_REPLICATION_PASSWORD
@@ -84,38 +114,28 @@ spec:
           ports:
             - name: mysql
               containerPort: 3306
+          # healthcheck.sh logs in with its own unprivileged user, created by the
+          # image on first start. The startup probe gates the other two and
+          # leaves 10 minutes for initialisation or crash recovery. Startup and
+          # liveness pass while the master is being copied, so a large database
+          # can take as long as it needs; readiness keeps the pod out of service.
+          startupProbe:
+            exec:
+              command: ["/bin/sh", "-c", "[ -e /var/lib/mysql/.clone-in-progress ] || healthcheck.sh --connect --innodb_initialized"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
           livenessProbe:
             exec:
-              command:
-                - sh
-                - -c
-                - |
-                  password_aux="${MARIADB_MASTER_ROOT_PASSWORD:-}"
-                  if [ -f "${MARIADB_MASTER_ROOT_PASSWORD_FILE:-}" ]; then
-                      password_aux=$(cat $MARIADB_MASTER_ROOT_PASSWORD_FILE)
-                  fi
-                  mysqladmin status -uroot -p$password_aux
-            initialDelaySeconds: 120
+              command: ["/bin/sh", "-c", "[ -e /var/lib/mysql/.clone-in-progress ] || healthcheck.sh --connect"]
             periodSeconds: 10
-            timeoutSeconds: 1
-            successThreshold: 1
-            failureThreshold: 3
+            timeoutSeconds: 5
+            failureThreshold: 6
           readinessProbe:
             exec:
-              command:
-                - sh
-                - -c
-                - |
-                  password_aux="${MARIADB_MASTER_ROOT_PASSWORD:-}"
-                  if [ -f "${MARIADB_MASTER_ROOT_PASSWORD_FILE:-}" ]; then
-                      password_aux=$(cat $MARIADB_MASTER_ROOT_PASSWORD_FILE)
-                  fi
-                  mysqladmin status -uroot -p$password_aux
-            initialDelaySeconds: 30
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
             periodSeconds: 10
-            timeoutSeconds: 1
-            successThreshold: 1
-            failureThreshold: 3
+            timeoutSeconds: 5
           {{- if .Values.slave.resources }}
           resources:
             requests:
@@ -127,13 +147,22 @@ spec:
           {{- end }}
           volumeMounts:
             - name: data
-              mountPath: /data/mariadb
+              mountPath: /var/lib/mysql
+            # mariadb.conf.d is read last and in name order, so the zz- prefix
+            # makes this win over the configuration shipped in the image.
             - name: config
-              mountPath: /opt/bitnami/mariadb/conf/my.cnf
+              mountPath: /etc/mysql/mariadb.conf.d/zz-chart.cnf
               subPath: my.cnf
+            - name: config
+              mountPath: /docker-entrypoint-initdb.d/clone-master.sh
+              subPath: clone-master.sh
 
         - name: mariadb-exporter
-          image: prom/mysqld-exporter:v0.15.1
+          image: prom/mysqld-exporter:v0.21.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: metrics-port
               containerPort: 2121
@@ -146,7 +175,6 @@ spec:
           args:
             - "--mysqld.username=root"
             - "--web.listen-address=:2121"
-            - "--log.level=debug"
           resources:
             requests:
               memory: "128Mi"

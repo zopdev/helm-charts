@@ -1,4 +1,6 @@
-version: 10.3.22-debian-10-r27
+# MariaDB image tag (docker.io/library/mariadb:<version>). Keep in step with
+# appVersion in Chart.yaml.
+version: "11.8.10"
 
 replication:
   enabled: true
@@ -27,6 +29,13 @@ slave:
 
   persistence:
     size: 10Gi
+
+# Databases and users to provision. Each entry creates a database, a user with
+# read/write access to it, and a connection ConfigMap + Secret the application
+# can mount. `name` is the release name of the application that connects.
+services: []
+#  - name: orders
+#    database: shop
 
 # Pod scheduling. All three are optional and render nothing when left empty,
 # so existing releases are unaffected. Use them to pin the workload to a

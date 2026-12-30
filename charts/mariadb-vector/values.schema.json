@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "description": "Configuration values for the MariaDB Vector Helm chart",
+  "properties": {
+    "version": {
+      "category": "runtime",
+      "type": "string",
+      "description": "MariaDB image tag. Vector search needs 11.8 or later",
+      "pattern": "^(11\\.(8|9|[1-9][0-9])|1[2-9]\\.[0-9]+)([.-].*)?$",
+      "default": "11.8.10",
+      "mutable": true
+    },
+    "diskSize": {
+      "category": "compute",
+      "type": "string",
+      "description": "Size of the persistent volume backing /var/lib/mysql. Cannot be changed after install.",
+      "pattern": "^[0-9]+Gi$",
+      "default": "10Gi",
+      "mutable": true,
+      "editDisabled": true
+    },
+    "resources": {
+      "category": "compute",
+      "type": "object",
+      "description": "CPU and memory requests and limits for the MariaDB container",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "description": "Guaranteed resources reserved for the container",
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "description": "CPU (e.g. 500m)",
+              "pattern": "^[0-9]+m$",
+              "default": "500m",
+              "mutable": true
+            },
+            "memory": {
+              "type": "string",
+              "description": "Memory (e.g. 512Mi)",
+              "pattern": "^[0-9]+(Mi|Gi)$",
+              "default": "512Mi",
+              "mutable": true
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "description": "Maximum resources the container may use",
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "description": "CPU (e.g. 2000m)",
+              "pattern": "^[0-9]+m$",
+              "default": "2000m",
+              "mutable": true
+            },
+            "memory": {
+              "type": "string",
+              "description": "Memory (e.g. 2Gi)",
+              "pattern": "^[0-9]+(Mi|Gi)$",
+              "default": "2Gi",
+              "mutable": true
+            }
+          }
+        }
+      }
+    },
+    "vector": {
+      "category": "compute",
+      "type": "object",
+      "description": "Vector search settings",
+      "properties": {
+        "cacheSize": {
+          "type": "string",
+          "description": "Memory cap for each vector index (e.g. 256Mi). Keep it well below the memory limit",
+          "pattern": "^[0-9]+(Mi|Gi)$",
+          "default": "256Mi",
+          "mutable": true
+        }
+      }
+    },
+    "customConfig": {
+      "category": "advanced",
+      "type": "string",
+      "description": "Extra MariaDB configuration in my.cnf format. Loaded last, so it overrides the other settings",
+      "default": "",
+      "mutable": true
+    },
+    "services": {
+      "category": "runtime",
+      "type": "array",
+      "description": "Databases and users to create, one per connecting application",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "database": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$"
+          }
+        },
+        "required": [
+          "name",
+          "database"
+        ]
+      }
+    },
+    "nodeSelector": {
+      "category": "advanced",
+      "type": "object",
+      "description": "Node labels the pod must match, for pinning the workload to a node pool",
+      "default": {},
+      "mutable": true
+    },
+    "tolerations": {
+      "category": "advanced",
+      "type": "array",
+      "description": "Taints the pod tolerates, so it can schedule onto a tainted node pool",
+      "default": [],
+      "mutable": true
+    },
+    "affinity": {
+      "category": "advanced",
+      "type": "object",
+      "description": "Pod affinity / anti-affinity rules, applied verbatim to the pod spec",
+      "default": {},
+      "mutable": true
+    }
+  }
+}

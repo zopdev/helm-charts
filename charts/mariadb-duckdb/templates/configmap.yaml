@@ -1,0 +1,22 @@
+{{- $memoryLimit := include "mariadb-duckdb.toMi" .Values.duckdb.memoryLimit | int }}
+{{- if ge $memoryLimit (include "mariadb-duckdb.toMi" .Values.resources.limits.memory | int) }}
+{{- fail (printf "duckdb.memoryLimit (%s) must be lower than resources.limits.memory (%s), or large queries get the pod OOM-killed" .Values.duckdb.memoryLimit .Values.resources.limits.memory) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mariadb-duckdb.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+data:
+  zz-chart.cnf: |
+    [mariadbd]
+    skip-name-resolve
+    # Freshly formatted volumes contain lost+found, which MariaDB would
+    # otherwise list as a database.
+    ignore_db_dirs=lost+found
+    duckdb_memory_limit={{ $memoryLimit }}M
+    # The image ships this ON. It hands any SUPER account DuckDB's own file and
+    # network access, past MariaDB's privileges and secure_file_priv.
+    duckdb_allow_run_in_duckdb=OFF
+  zz-custom.cnf: |
+    {{- .Values.customConfig | nindent 4 }}

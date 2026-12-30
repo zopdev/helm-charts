@@ -1,0 +1,120 @@
+{{- range $service := .Values.services }}
+{{- $prefix := printf "%s-%s-%s" $.Release.Name (replace "_" "-" $service.database) $service.name }}
+{{- /* These two names are what the service and cron-job charts look up for
+       `datastores.mariadb`, so applications connect without extra wiring. */}}
+{{- $configName := printf "%s-mariadb-configmap" $prefix }}
+{{- $secretName := printf "%s-mariadb-database-secret" $prefix }}
+{{- $host := include "mariadb-vector.fullname" $ }}
+
+{{- /* Keep the credentials already handed to the application, if any. */}}
+{{- $username := printf "%s-%s" (trunc 27 $service.name) (randAlphaNum 4 | lower) }}
+{{- $password := printf "%s%s%s" (randAlpha 8) (randNumeric 8) (randAlpha 8 | upper) }}
+{{- with (lookup "v1" "Secret" $.Release.Namespace $secretName).data }}
+{{- $username = index . "DB_USER" | b64dec }}
+{{- $password = index . "DB_PASSWORD" | b64dec }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $configName }}
+  namespace: {{ $.Release.Namespace }}
+data:
+  DB_DIALECT: "mariadb"
+  DB_USER: {{ $username | quote }}
+  DB_PORT: "3306"
+  DB_NAME: {{ $service.database | quote }}
+  DB_HOST: {{ $host | quote }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secretName }}
+  namespace: {{ $.Release.Namespace }}
+type: Opaque
+data:
+  DB_USER: {{ $username | b64enc }}
+  DB_PASSWORD: {{ $password | b64enc }}
+---
+{{- /* The revision in the hash gives every upgrade a new Job. A Job's pod
+       template is immutable, and one that failed is never retried; the SQL is
+       safe to repeat, so running it again also repairs a missing user. */}}
+{{- $sig := printf "%d|%s|%s" $.Release.Revision $username $service.database | sha256sum | trunc 8 }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-%s-init" $host $service.name | trunc 54 | trimSuffix "-" }}-{{ $sig }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app: {{ $host }}-init
+spec:
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app: {{ $host }}-init
+    spec:
+      {{- with $.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+      containers:
+        - name: database-init
+          image: {{ include "mariadb-vector.image" $ }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: MYSQL_PWD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mariadb-vector.secretName" $ }}
+                  key: mariadb-root-password
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: DB_PASSWORD
+          command: ["/bin/bash", "-euo", "pipefail", "-c"]
+          args:
+            - |
+              until mariadb -h {{ $host }} -uroot -e 'SELECT 1' >/dev/null; do
+                echo "waiting for {{ $host }}"
+                sleep 3
+              done
+              # In a GRANT, _ in a database name is a wildcard unless escaped.
+              mariadb -h {{ $host }} -uroot <<SQL
+              CREATE DATABASE IF NOT EXISTS \`{{ $service.database }}\`;
+              CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+              ALTER USER '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+              GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX,
+                REFERENCES ON \`{{ $service.database | replace "_" "\\\\_" }}\`.* TO '${DB_USER}'@'%';
+              SQL
+              echo "database {{ $service.database }} is ready"
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+{{- end }}
