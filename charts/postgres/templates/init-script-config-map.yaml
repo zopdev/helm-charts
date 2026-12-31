@@ -57,8 +57,12 @@ data:
      (same lookup below) while already being public in the ConfigMap.
      $.Chart.Version stands in for "the script changed", which holds because
      CONTRIBUTING requires a version bump to release: edit the SQL without
-     bumping it and the name would wrongly stay stable. */}}
-{{- $sig := printf "%s|%s|%s|%s" $.Chart.Version $.Values.version $username $service.database | sha256sum | trunc 8 }}
+     bumping it and the name would wrongly stay stable.
+     $.Release.Revision gives every deploy its own Job. Without it a Job that
+     failed once stays in the release under the same name, and helm fails every
+     later upgrade, and its rollback, on that old failure. The SQL is safe to
+     run again. */}}
+{{- $sig := printf "%s|%s|%s|%s|%d" $.Chart.Version $.Values.version $username $service.database (int $.Release.Revision) | sha256sum | trunc 8 }}
 {{- $initName := printf "postgres-%s-%s-init" $.Release.Name $service.name | trunc 54 | trimSuffix "-" }}
 apiVersion: batch/v1
 kind: Job
@@ -107,7 +111,9 @@ spec:
             - "-c"
             - |
               set -euo pipefail
-              sleep 20
+              # On an upgrade postgres may be restarting: wait for it here, so a
+              # slow start does not use up the Job's retries.
+              until pg_isready -h {{ $.Release.Name }}-postgres -U postgres; do sleep 5; done
               POSTGRES_PASSWORD="$PGPASSWORD"
               psql -h {{ $.Release.Name }}-postgres -U postgres -c "
                 CREATE EXTENSION IF NOT EXISTS dblink;
