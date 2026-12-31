@@ -55,10 +55,14 @@ data:
      failure on upgrade. The password is deliberately NOT in the hash — a Job
      name is readable by anyone who can list jobs, and $username rotates with it
      (same lookup below) while already being public in the ConfigMap.
-     $.Chart.Version stands in for "the script changed", which holds because
-     CONTRIBUTING requires a version bump to release: edit the SQL without
-     bumping it and the name would wrongly stay stable. */}}
-{{- $sig := printf "%s|%s|%s|%s" $.Chart.Version $.Values.version $username $service.database | sha256sum | trunc 8 }}
+     $.Release.Revision gives every deploy its own Job. Without it a Job that
+     failed once stays in the release under the same name, and helm fails every
+     later upgrade, and its rollback, on that old failure. The SQL is written to
+     be run again on every deploy.
+     The chart and database versions stay in the hash for `helm template` and
+     GitOps tools, where the revision is always 1: there they are what gives a
+     changed Job a new name. */}}
+{{- $sig := printf "%s|%s|%s|%s|%d" $.Chart.Version $.Values.version $username $service.database (int $.Release.Revision) | sha256sum | trunc 8 }}
 {{- $initName := printf "postgres-%s-%s-init" $.Release.Name $service.name | trunc 54 | trimSuffix "-" }}
 apiVersion: batch/v1
 kind: Job
@@ -74,12 +78,17 @@ metadata:
 spec:
   # A Job, not a bare Pod: a finished Pod is permanently Ready=False
   # (reason=PodCompleted), so `helm --wait` could never be satisfied by it.
-  # Helm counts a Job ready at .status.succeeded >= 1.
+  # With --wait-for-jobs helm waits for the Job to succeed. Helm 4's plain
+  # --wait accepts a Job that is still running, but fails on a failed one.
   #
-  # Default backoffLimit (6) with OnFailure gives ~10 min of retries while
-  # postgres schedules; activeDeadlineSeconds caps the pathological case, which
-  # matters because `--wait-for-jobs` would otherwise sit on it.
+  # The script waits for postgres itself; the default backoffLimit (6) covers a
+  # connection lost partway. activeDeadlineSeconds caps a postgres that never
+  # comes up.
   activeDeadlineSeconds: 1800
+  # Helm does not delete the Job of a failed upgrade that was not rolled back,
+  # so finished Jobs clean themselves up after a day. Safe because every
+  # revision has its own Job name.
+  ttlSecondsAfterFinished: 86400
   template:
     metadata:
       labels:
@@ -107,7 +116,9 @@ spec:
             - "-c"
             - |
               set -euo pipefail
-              sleep 20
+              # On an upgrade postgres may be restarting: wait for it here, so a
+              # slow start does not use up the Job's retries.
+              until pg_isready -h {{ $.Release.Name }}-postgres -U postgres; do sleep 5; done
               POSTGRES_PASSWORD="$PGPASSWORD"
               psql -h {{ $.Release.Name }}-postgres -U postgres -c "
                 CREATE EXTENSION IF NOT EXISTS dblink;
@@ -123,10 +134,11 @@ spec:
                 \$\$;
               "
               psql -h {{ $.Release.Name }}-postgres -U postgres -d {{ $service.database }} -c "
-                REVOKE ALL ON SCHEMA public FROM PUBLIC;
                 DO \$do\$
                 BEGIN
                   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{{ $username }}') THEN
+                    -- First setup only: a later run must not remove access granted by hand.
+                    REVOKE ALL ON SCHEMA public FROM PUBLIC;
                     CREATE USER \"{{ $username }}\" WITH ENCRYPTED PASSWORD '{{ $password }}';
                     BEGIN
                       GRANT CONNECT, CREATE ON DATABASE \"{{ $service.database }}\" TO \"{{ $username }}\";
