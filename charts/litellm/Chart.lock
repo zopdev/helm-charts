@@ -1,6 +1,6 @@
 dependencies:
 - name: postgres
   repository: https://helm.zop.dev
-  version: v0.0.17
-digest: sha256:5b855a77396f1a51ee9d9e689366eefa09d8b22bc5471fc4ef8efa519a6a0b01
-generated: "2026-12-31T12:08:54.042161+05:30"
+  version: v0.0.14
+digest: sha256:52fa869fd28543afab579ed94b65e63f4faf619086333867dc89e6a93dddbf7b
+generated: "2026-08-16T21:47:33.74121+05:30"

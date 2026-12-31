@@ -24,7 +24,7 @@ pulls in the zopdev `postgres` chart as a subchart for the backing database.
 
 | Chart      | Version   | Repository               | Purpose                                            |
 |------------|-----------|--------------------------|----------------------------------------------------|
-| `postgres` | `0.0.17`  | `https://helm.zop.dev`   | Stores virtual keys, spend, and UI/API-added models |
+| `postgres` | `0.0.14`  | `https://helm.zop.dev`   | Stores virtual keys, spend, and UI/API-added models |
 
 The `ghcr.io/berriai/litellm-database` image bundles Prisma and runs the database
 migrations automatically on container start, so no separate migration Job is needed.
@@ -225,7 +225,7 @@ tolerations:
 
 `affinity` takes a full [Affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#affinity-and-anti-affinity) object and is rendered verbatim.
 
-These keys reach this chart's own pods only. To pin the bundled **postgres** pods as well, set the same keys under `postgres`, for example `postgres.nodeSelector`.
+These keys reach this chart's own pods only. The bundled **postgres** subchart is pinned to `0.0.14`, which predates this feature, so its pods **cannot currently be pinned** — setting `postgres.nodeSelector` is accepted and silently ignored. Bumping the `postgres` dependency to `v0.0.15` or later is what makes it work.
 
 ---
 
