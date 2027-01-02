@@ -47,7 +47,7 @@ kubectl get secret studio-libredb-studio -o jsonpath='{.data.ADMIN_PASSWORD}' | 
 
 | Key | Default | Description |
 |---|---|---|
-| `version` | `0.17.0` | LibreDB Studio release, the tag of `ghcr.io/libredb/libredb-studio`. |
+| `version` | `2.9.0` | LibreDB Studio release, the tag of `ghcr.io/libredb/libredb-studio`. |
 | `service.type` | `ClusterIP` | Kubernetes Service type: `ClusterIP`, `NodePort` or `LoadBalancer`. |
 | `service.port` | `80` | Service port. |
 | `auth.adminEmail` | `admin@libredb.org` | Email the admin signs in with. |
@@ -121,6 +121,38 @@ kubectl delete pvc,secret studio-libredb-studio
 - One replica, by design: SQLite on a ReadWriteOnce volume and the agent's on-disk run ledger both need a single pod. Updates use the `Recreate` strategy.
 - The pod runs as uid 1001 with a read-only root filesystem and no service account token.
 - `/api/db/health` backs all three probes. It answers without touching any database.
+
+### Upgrading an install that was on 0.17.0
+
+This chart's pinned version moves from 0.17.0 to 2.9.0, so the upgrade crosses
+four releases that ask something of you. Read these before you run it.
+
+**Back up the data first.** From 2.0.0 the first save rewrites the stored
+credentials in an envelope that 0.17.0 cannot read, so going back needs a copy
+taken before the upgrade.
+
+**Keep `JWT_SECRET` as it is.** From 2.8.0 it also opens the saved database
+passwords, so a new value leaves them unreadable. To stay free to change it, set
+a `STORAGE_ENCRYPTION_KEY` of at least 32 characters before the first start of
+the new version and keep that one instead. Do not add that key to a store you
+already have.
+
+From 0.18.0:
+
+- Every local user is signed out once.
+- MCP tokens issued before 0.18.0 stop working and have to be recreated.
+- `ADMIN_PASSWORD` seeds the account on first start only. Changing it in
+  `auth.existingSecret` afterwards does not change the password; set
+  `ADMIN_PASSWORD_RESET=true` for that.
+
+From 1.3.0: an OPC UA seed connection must declare `agentReadRoots`, or agents
+and MCP stop reading it.
+
+From 2.9.0 the server sizes its heap from the container's memory rather than
+carrying a fixed one: half of the limit, up to 2 GiB. With this chart's default
+`resources.limits.memory` of `512Mi` that leaves a heap limit of 280Mi, measured
+on 2.9.0 in a `512Mi` container, where the server settled at about 175Mi and
+answered `/api/db/health` 2 seconds after start. Raise the limit to give it more.
 
 ---
 
